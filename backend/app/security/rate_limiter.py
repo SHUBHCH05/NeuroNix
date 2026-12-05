@@ -46,7 +46,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self.limiter = limiter
 
     async def dispatch(self, request: Request, call_next):
-        if request.url.path in ("/health", "/docs", "/openapi.json", "/redoc"):
+        if not request.url.path.startswith("/api"):
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "unknown"

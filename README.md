@@ -53,4 +53,6 @@ To point the frontend at a non-default backend URL:
 D:\Flutter\flutter\bin\flutter.bat run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
+When hosted via the unified Cloud Run container (`Dockerfile`), the Web frontend automatically defaults to same-origin API calls (`Uri.base.origin`) unless `API_BASE_URL` is explicitly overridden.
+
 See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for verified milestone status, run commands, and platform limitations.

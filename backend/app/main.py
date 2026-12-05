@@ -3,8 +3,9 @@
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from app.api import (
     analyze,
@@ -63,6 +64,34 @@ def create_app(settings_override: Optional[Settings] = None) -> FastAPI:
     application.include_router(settings_api.router)
     application.include_router(threat_intelligence.router)
     application.include_router(training.router)
+
+    static_dir = settings.resolved_web_static_dir
+    if static_dir is not None:
+        resolved_root = static_dir.resolve()
+        index_file = resolved_root / "index.html"
+
+        @application.api_route(
+            "/{full_path:path}",
+            methods=["GET", "HEAD"],
+            include_in_schema=False,
+        )
+        async def serve_web_spa(full_path: str):
+            """Serve Flutter Web static files with index.html SPA fallback."""
+            if (
+                full_path == "api"
+                or full_path.startswith("api/")
+                or full_path in ("health", "docs", "redoc", "openapi.json")
+            ):
+                raise HTTPException(status_code=404, detail="Not Found")
+
+            if full_path:
+                target = (resolved_root / full_path).resolve()
+                if not target.is_relative_to(resolved_root):
+                    raise HTTPException(status_code=404, detail="Not Found")
+                if target.is_file():
+                    return FileResponse(target)
+
+            return FileResponse(index_file)
 
     return application
 

@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     default_save_history: bool = True
     default_external_upload_consent: bool = False
     default_retention_days: int = 30
+    web_static_dir: str = ""
 
     @property
     def resolved_database_url(self) -> str:
@@ -83,6 +84,21 @@ class Settings(BaseSettings):
     @property
     def has_gemini_key(self) -> bool:
         return bool(self.gemini_api_key and self.gemini_api_key.strip())
+
+    @property
+    def resolved_web_static_dir(self) -> Optional[Path]:
+        """Return static Flutter Web build directory if configured and present on disk."""
+        candidates: List[Path] = []
+        if self.web_static_dir and self.web_static_dir.strip():
+            candidates.append(Path(self.web_static_dir.strip()))
+        else:
+            candidates.append(BACKEND_DIR / "static_web")
+            candidates.append(Path("/app/static_web"))
+
+        for candidate in candidates:
+            if candidate.is_dir() and (candidate / "index.html").is_file():
+                return candidate
+        return None
 
 
 @lru_cache(maxsize=1)

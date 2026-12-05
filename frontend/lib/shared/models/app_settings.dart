@@ -3,7 +3,7 @@ import '../../core/config/app_config.dart';
 /// User privacy, retention, consent, and backend sync preferences.
 class AppSettings {
   const AppSettings({
-    this.apiBaseUrl = AppConfig.defaultApiBaseUrl,
+    String? apiBaseUrl,
     this.syncHistoryToBackend = true,
     this.saveHistoryByDefault = true,
     this.allowExternalFileUploadWithConsent = true,
@@ -12,7 +12,7 @@ class AppSettings {
     this.redactSensitivePreviews = true,
     this.preferredCallMonitorMode = 'unsaved_only',
     this.updatedAt,
-  });
+  }) : _customApiBaseUrl = apiBaseUrl;
 
   factory AppSettings.fromJson(
     Map<String, dynamic> json, {
@@ -25,8 +25,25 @@ class AppSettings {
         ? retentionRaw.round().clamp(1, 365)
         : fallback.retentionDays;
 
+    final rawUrl = json['api_base_url']?.toString().trim();
+    final explicitlyCustomized = json['has_custom_api_base_url'] == true;
+    final defaultUrl = AppConfig.defaultApiBaseUrl;
+
+    String? resolvedCustomUrl = fallback._customApiBaseUrl;
+    if (rawUrl != null && rawUrl.isNotEmpty) {
+      final isStaleLocalDefault =
+          rawUrl == AppConfig.localFallbackApiBaseUrl &&
+              !explicitlyCustomized &&
+              defaultUrl != AppConfig.localFallbackApiBaseUrl;
+      if (!isStaleLocalDefault && rawUrl != defaultUrl) {
+        resolvedCustomUrl = rawUrl;
+      } else if (!isStaleLocalDefault && explicitlyCustomized) {
+        resolvedCustomUrl = rawUrl;
+      }
+    }
+
     return AppSettings(
-      apiBaseUrl: (json['api_base_url'] ?? fallback.apiBaseUrl).toString(),
+      apiBaseUrl: resolvedCustomUrl,
       syncHistoryToBackend: json['sync_history_to_backend'] is bool
           ? json['sync_history_to_backend'] as bool
           : fallback.syncHistoryToBackend,
@@ -57,7 +74,7 @@ class AppSettings {
     );
   }
 
-  final String apiBaseUrl;
+  final String? _customApiBaseUrl;
   final bool syncHistoryToBackend;
   final bool saveHistoryByDefault;
   final bool allowExternalFileUploadWithConsent;
@@ -67,8 +84,16 @@ class AppSettings {
   final String preferredCallMonitorMode;
   final DateTime? updatedAt;
 
+  bool get hasCustomApiBaseUrl =>
+      _customApiBaseUrl != null && _customApiBaseUrl.trim().isNotEmpty;
+
+  String get apiBaseUrl => hasCustomApiBaseUrl
+      ? _customApiBaseUrl!.trim()
+      : AppConfig.defaultApiBaseUrl;
+
   AppSettings copyWith({
     String? apiBaseUrl,
+    bool clearCustomApiBaseUrl = false,
     bool? syncHistoryToBackend,
     bool? saveHistoryByDefault,
     bool? allowExternalFileUploadWithConsent,
@@ -78,8 +103,18 @@ class AppSettings {
     String? preferredCallMonitorMode,
     DateTime? updatedAt,
   }) {
+    String? nextCustomUrl = _customApiBaseUrl;
+    if (clearCustomApiBaseUrl) {
+      nextCustomUrl = null;
+    } else if (apiBaseUrl != null) {
+      final trimmed = apiBaseUrl.trim();
+      nextCustomUrl = (trimmed.isEmpty || trimmed == AppConfig.defaultApiBaseUrl)
+          ? null
+          : trimmed;
+    }
+
     return AppSettings(
-      apiBaseUrl: apiBaseUrl ?? this.apiBaseUrl,
+      apiBaseUrl: nextCustomUrl,
       syncHistoryToBackend: syncHistoryToBackend ?? this.syncHistoryToBackend,
       saveHistoryByDefault: saveHistoryByDefault ?? this.saveHistoryByDefault,
       allowExternalFileUploadWithConsent: allowExternalFileUploadWithConsent ??
@@ -95,10 +130,13 @@ class AppSettings {
     );
   }
 
-  /// Local persistence representation (includes endpoint URL and sync toggle).
+  /// Local persistence representation (includes custom endpoint URL and sync toggle).
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
-      'api_base_url': apiBaseUrl,
+      if (hasCustomApiBaseUrl) ...<String, dynamic>{
+        'api_base_url': apiBaseUrl,
+        'has_custom_api_base_url': true,
+      },
       'sync_history_to_backend': syncHistoryToBackend,
       ...toBackendJson(),
       if (updatedAt != null) 'updated_at': updatedAt!.toIso8601String(),

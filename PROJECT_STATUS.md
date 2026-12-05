@@ -37,13 +37,14 @@
 - **Windows Test Execution Environment:** In this Windows environment, `backend/.venv/Scripts/python.exe` delegates to a restricted WindowsApps alias and `flutter.bat` requires access outside the sandbox cache; backend tests run cleanly using uv's standalone CPython 3.12 with `backend/.venv/Lib/site-packages`, and Flutter tests/web build run directly via `D:\Flutter\flutter\bin\flutter.bat`.
 
 ## Current Bugs
-- None known in verified suites (`30/30` backend pytest passing, `0` `dart analyze` issues, `7/7` Flutter tests passing, `flutter build web` passing).
+- None known in verified suites (`31/31` backend pytest passing, `0` `dart analyze` issues, `8/8` Flutter tests passing, `flutter build web` passing).
 
 ## Verified Check Results
-- **Backend pytest:** `30 passed` (`tests/test_call_analysis.py`, `test_file_analysis.py`, `test_health_and_security.py`, `test_history.py`, `test_message_analysis.py`, `test_settings.py`, `test_threat_intel_and_training.py`) + live `TestClient` probes across `/health`, `/api/analyze/*`, `/api/settings`, `/api/threat-intelligence/correlate`, and `/api/training/*`.
+- **Backend pytest:** `31 passed` (`tests/test_call_analysis.py`, `test_file_analysis.py`, `test_health_and_security.py`, `test_history.py`, `test_message_analysis.py`, `test_settings.py`, `test_static_web.py`, `test_threat_intel_and_training.py`) + live `TestClient` probes across `/health`, `/api/analyze/*`, `/api/settings`, `/api/threat-intelligence/correlate`, and `/api/training/*`.
 - **Frontend static analysis:** `dart analyze` -> `No issues found!`.
-- **Frontend tests:** `flutter test --no-pub` -> `7/7` passed (`test/core_logic_test.dart` + `test/widget_test.dart`).
+- **Frontend tests:** `flutter test --no-pub` -> `8/8` passed (`test/core_logic_test.dart` + `test/widget_test.dart`).
 - **Frontend Web build:** `flutter build web --no-pub` -> succeeded (`build/web`).
+- **Cloud Run Unified Deployment:** Deployed `neuronix` (`neuronix-516806`, `asia-south1`) at `https://neuronix-869078600313.asia-south1.run.app`; verified `/health` (`200`, all capabilities enabled), `/` (`200` Flutter Web SPA), and `/api/nonexistent` (`404` JSON). Note: Cloud Run container SQLite storage is ephemeral per instance; configure `DATABASE_URL` to a managed database for durable cross-revision persistence.
 
 ## Exact Run Commands
 - **Backend tests (uv / CPython 3.12):**

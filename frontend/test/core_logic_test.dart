@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neuronix/core/config/app_config.dart';
 import 'package:neuronix/core/constants/app_constants.dart';
 import 'package:neuronix/core/networking/api_client.dart';
 import 'package:neuronix/core/networking/http_transport.dart';
@@ -272,5 +273,56 @@ void main() {
     });
     expect(submission.isCorrect, true);
     expect(submission.scoreAwarded, 10);
+  });
+
+  test('AppConfig resolves Cloud Run same-origin vs local dev defaults', () {
+    expect(
+      AppConfig.resolveDefaultApiBaseUrl(
+        baseUri: Uri.parse('https://neuronix-12345.a.run.app/app'),
+        isWeb: true,
+      ),
+      'https://neuronix-12345.a.run.app',
+    );
+    expect(
+      AppConfig.resolveDefaultApiBaseUrl(
+        baseUri: Uri.parse('http://localhost:52000/'),
+        isWeb: true,
+      ),
+      'http://127.0.0.1:8000',
+    );
+    expect(
+      AppConfig.resolveDefaultApiBaseUrl(
+        baseUri: Uri.parse('http://127.0.0.1:8080/'),
+        isWeb: true,
+      ),
+      'http://127.0.0.1:8000',
+    );
+    expect(
+      AppConfig.resolveDefaultApiBaseUrl(
+        baseUri: Uri.parse('https://neuronix-12345.a.run.app/'),
+        isWeb: true,
+        definedUrl: 'https://custom-api.example.com',
+      ),
+      'https://custom-api.example.com',
+    );
+    expect(
+      AppConfig.resolveDefaultApiBaseUrl(
+        baseUri: Uri.parse('https://neuronix-12345.a.run.app/'),
+        isWeb: false,
+      ),
+      'http://127.0.0.1:8000',
+    );
+
+    const defaultSettings = AppSettings();
+    expect(defaultSettings.hasCustomApiBaseUrl, false);
+    expect(defaultSettings.toJson().containsKey('api_base_url'), false);
+
+    final customSettings =
+        defaultSettings.copyWith(apiBaseUrl: 'https://api.neuronix.example');
+    expect(customSettings.hasCustomApiBaseUrl, true);
+    expect(
+      customSettings.toJson()['api_base_url'],
+      'https://api.neuronix.example',
+    );
   });
 }

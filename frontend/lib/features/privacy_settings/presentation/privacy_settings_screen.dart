@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../shared/models/app_settings.dart';
@@ -48,7 +49,10 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 
   Future<void> _save() async {
     setState(() => _isSaving = true);
-    final updated = _draft.copyWith(apiBaseUrl: _urlCtrl.text.trim());
+    final entered = _urlCtrl.text.trim();
+    final updated = entered.isEmpty || entered == AppConfig.defaultApiBaseUrl
+        ? _draft.copyWith(clearCustomApiBaseUrl: true)
+        : _draft.copyWith(apiBaseUrl: entered);
     final syncedRemote = await widget.onSaveSettings(updated);
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -98,10 +102,26 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _isTesting ? null : _test,
-                icon: const Icon(Icons.network_check, size: 17),
-                label: Text(_isTesting ? 'Checking...' : 'Test Connection'),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: <Widget>[
+                  OutlinedButton.icon(
+                    onPressed: _isTesting ? null : _test,
+                    icon: const Icon(Icons.network_check, size: 17),
+                    label: Text(_isTesting ? 'Checking...' : 'Test Connection'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () {
+                      _urlCtrl.text = AppConfig.defaultApiBaseUrl;
+                      setState(() {
+                        _draft = _draft.copyWith(clearCustomApiBaseUrl: true);
+                        _connectionMessage = null;
+                      });
+                    },
+                    child: const Text('Reset to Default'),
+                  ),
+                ],
               ),
               if (_connectionMessage != null) ...<Widget>[
                 const SizedBox(height: 12),

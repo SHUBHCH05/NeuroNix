@@ -18,9 +18,9 @@ class ApiException implements Exception {
 /// REST client wrapping JSON and multipart calls to the NeuroNix backend.
 class ApiClient {
   ApiClient({
-    String baseUrl = AppConfig.defaultApiBaseUrl,
+    String? baseUrl,
     HttpTransport? transport,
-  })  : _baseUrl = _normalizeBaseUrl(baseUrl),
+  })  : _baseUrl = _normalizeBaseUrl(baseUrl ?? AppConfig.defaultApiBaseUrl),
         _transport = transport ?? createHttpTransport();
 
   String _baseUrl;
