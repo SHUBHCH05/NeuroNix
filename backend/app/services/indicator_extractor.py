@@ -1,0 +1,223 @@
+"""Deterministic extraction of IOCs (phones, URLs, domains, emails, payment IDs, hashes)."""
+
+import re
+from typing import Iterable, List, Set, Tuple
+from urllib.parse import urlparse
+
+from app.schemas.common import ExtractedIndicators
+
+URL_RE = re.compile(
+    r"(?:https?://|www\.)[^\s<>\"'\]\)]+",
+    re.IGNORECASE,
+)
+EMAIL_RE = re.compile(
+    r"\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b",
+)
+PHONE_RE = re.compile(
+    r"(?<!\w)(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3,5}\)?[\s.-]?)?\d{3,5}[\s.-]?\d{4,5}(?!\w)"
+)
+UPI_RE = re.compile(
+    r"\b[a-zA-Z0-9._-]{2,}@(?:okaxis|okhdfcbank|okicici|oksbi|ybl|ibl|axl|paytm|upi|apl|fbl|icici|sbi|hdfcbank|axisbank|kotak|pingpay)\b",
+    re.IGNORECASE,
+)
+SHA256_RE = re.compile(r"\b[a-fA-F0-9]{64}\b")
+MD5_RE = re.compile(r"\b[a-fA-F0-9]{32}\b")
+
+KNOWN_ORGS = {
+    "RBI": ["rbi", "reserve bank"],
+    "SBI": ["sbi", "state bank of india", "yono"],
+    "HDFC Bank": ["hdfc"],
+    "ICICI Bank": ["icici"],
+    "Axis Bank": ["axis bank"],
+    "Kotak Bank": ["kotak"],
+    "Paytm": ["paytm"],
+    "PhonePe": ["phonepe"],
+    "Google Pay": ["google pay", "gpay"],
+    "Police / Cyber Cell": ["cyber cell", "cyber police", "police department", "crime branch"],
+    "CBI": ["cbi", "central bureau of investigation"],
+    "Enforcement Directorate": ["enforcement directorate", "ed notice"],
+    "Income Tax Department": ["income tax", "incometax", "tax refund"],
+    "TRAI": ["trai", "telecom regulatory"],
+    "Customs / Courier": ["customs", "fedex", "dhl", "bluedart", "india post"],
+    "UIDAI / Aadhaar": ["uidai", "aadhaar", "aadhar"],
+    "EPFO": ["epfo", "provident fund"],
+    "Amazon": ["amazon"],
+    "Microsoft": ["microsoft", "windows defender"],
+    "WhatsApp": ["whatsapp"],
+}
+
+URL_SHORTENERS = {
+    "bit.ly",
+    "tinyurl.com",
+    "t.co",
+    "goo.gl",
+    "rb.gy",
+    "is.gd",
+    "cutt.ly",
+    "ow.ly",
+    "shorturl.at",
+    "tiny.cc",
+    "rebrand.ly",
+}
+
+SUSPICIOUS_TLDS = {
+    ".xyz",
+    ".top",
+    ".click",
+    ".tk",
+    ".ml",
+    ".ga",
+    ".cf",
+    ".gq",
+    ".loan",
+    ".buzz",
+    ".work",
+    ".vip",
+    ".icu",
+    ".cfd",
+    ".sbs",
+}
+
+FREE_EMAIL_DOMAINS = {
+    "gmail.com",
+    "yahoo.com",
+    "outlook.com",
+    "hotmail.com",
+    "proton.me",
+    "protonmail.com",
+    "aol.com",
+    "yandex.com",
+    "mail.com",
+}
+
+
+def _dedupe_preserve(items: Iterable[str], limit: int = 30) -> List[str]:
+    seen: Set[str] = set()
+    result: List[str] = []
+    for item in items:
+        cleaned = item.strip()
+        if not cleaned or cleaned in seen:
+            continue
+        seen.add(cleaned)
+        result.append(cleaned)
+        if len(result) >= limit:
+            break
+    return result
+
+
+def extract_domain(url: str) -> str:
+    candidate = url if "://" in url else f"http://{url}"
+    try:
+        parsed = urlparse(candidate)
+        host = (parsed.hostname or "").lower().strip(".")
+        return host
+    except ValueError:
+        return ""
+
+
+def normalize_phone(raw: str) -> str:
+    digits = re.sub(r"[^\d+]", "", raw)
+    digit_count = len(digits.lstrip("+"))
+    if 10 <= digit_count <= 15:
+        return digits
+    return ""
+
+
+def extract_indicators(
+    text: str,
+    explicit_urls: Iterable[str] = (),
+    sender_phone: str | None = None,
+    sender_email: str | None = None,
+) -> ExtractedIndicators:
+    """Extract phones, URLs, domains, emails, payment IDs, hashes, and impersonated orgs."""
+    urls_raw = URL_RE.findall(text or "")
+    all_urls = _dedupe_preserve([u.rstrip(".,;:!?") for u in list(urls_raw) + list(explicit_urls)])
+
+    emails_raw = EMAIL_RE.findall(text or "")
+    if sender_email:
+        emails_raw.append(sender_email.strip().lower())
+    upi_matches = UPI_RE.findall(text or "")
+    upi_set = {u.lower() for u in upi_matches}
+
+    emails = _dedupe_preserve(
+        [e.lower() for e in emails_raw if e.lower() not in upi_set]
+    )
+
+    domains: List[str] = []
+    for url in all_urls:
+        host = extract_domain(url)
+        if host:
+            domains.append(host)
+    for email in emails:
+        if "@" in email:
+            domains.append(email.split("@", 1)[1].lower())
+    domains = _dedupe_preserve(domains)
+
+    phones: List[str] = []
+    if sender_phone:
+        norm = normalize_phone(sender_phone)
+        if norm:
+            phones.append(norm)
+    for match in PHONE_RE.findall(text or ""):
+        norm = normalize_phone(match)
+        # Avoid flagging plain 10+ digit timestamps or reference IDs without formatting if overly repetitive
+        if norm and not norm.startswith("00000"):
+            phones.append(norm)
+    phones = _dedupe_preserve(phones)
+
+    hashes = _dedupe_preserve(
+        [h.lower() for h in SHA256_RE.findall(text or "") + MD5_RE.findall(text or "")]
+    )
+
+    lowered = (text or "").lower()
+    impersonated: List[str] = []
+    for org_label, keywords in KNOWN_ORGS.items():
+        if any(kw in lowered for kw in keywords):
+            impersonated.append(org_label)
+
+    return ExtractedIndicators(
+        phone_numbers=phones,
+        urls=all_urls,
+        domains=domains,
+        emails=emails,
+        payment_ids=_dedupe_preserve(upi_matches),
+        hashes=hashes,
+        impersonated_orgs=_dedupe_preserve(impersonated),
+    )
+
+
+def inspect_url_heuristics(urls: List[str]) -> Tuple[int, List[str]]:
+    """Inspect URLs for phishing/obfuscation traits and return (score_delta, findings)."""
+    score = 0
+    findings: List[str] = []
+    ip_re = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
+
+    for url in urls[:15]:
+        host = extract_domain(url)
+        if not host:
+            continue
+        if host in URL_SHORTENERS:
+            score += 18
+            findings.append(f"Shortened URL obscures final destination ({host}).")
+        if ip_re.match(host):
+            score += 25
+            findings.append(f"Direct IP-address URL detected ({host}) instead of an official domain.")
+        if "xn--" in host:
+            score += 22
+            findings.append(f"Punycode / internationalized lookalike domain detected ({host}).")
+        if any(host.endswith(tld) for tld in SUSPICIOUS_TLDS):
+            score += 15
+            findings.append(f"High-risk or unusual top-level domain detected ({host}).")
+        if "@" in url.split("://", 1)[-1].split("/", 1)[0]:
+            score += 25
+            findings.append(f"URL uses '@' credential/obfuscation syntax ({host}).")
+        if url.lower().startswith("http://") and any(
+            kw in url.lower() for kw in ("kyc", "login", "verify", "bank", "pay", "update", "apk")
+        ):
+            score += 14
+            findings.append(f"Unencrypted HTTP link requests sensitive action ({host}).")
+        if host.count("-") >= 3 or len(host) > 45:
+            score += 10
+            findings.append(f"Heavily hyphenated or unusually long domain name ({host}).")
+
+    return min(score, 45), _dedupe_preserve(findings, limit=10)
