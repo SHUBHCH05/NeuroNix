@@ -1,0 +1,52 @@
+# Environment & Secrets
+.env
+**/.env
+.env.*
+!**/.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+
+# Python / Backend
+.venv/
+**/.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+**/.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+temp_uploads/
+**/temp_uploads/
+
+# Flutter / Dart / Frontend
+.dart_tool/
+**/.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+**/build/
+*.iml
+.idea/
+.vscode/
+**/android/.gradle/
+**/android/local.properties
+**/android/**/GeneratedPluginRegistrant.java
+**/android/**/GeneratedPluginRegistrant.kt
+**/ios/Flutter/ephemeral/
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
