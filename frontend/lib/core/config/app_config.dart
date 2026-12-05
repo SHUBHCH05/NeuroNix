@@ -7,12 +7,14 @@ class AppConfig {
       bool.fromEnvironment('dart.library.js_interop') ||
       bool.fromEnvironment('dart.library.html');
 
+  static const String defaultCloudRunApiBaseUrl =
+      'https://neuronix-869078600313.asia-south1.run.app';
   static const String localFallbackApiBaseUrl = 'http://127.0.0.1:8000';
 
   /// Default API base URL:
   /// 1. Explicit `--dart-define=API_BASE_URL=...` if provided.
-  /// 2. On Web hosted outside localhost/127.0.0.1 (e.g. Cloud Run), `Uri.base.origin`.
-  /// 3. Otherwise `http://127.0.0.1:8000` for local dev and Android.
+  /// 2. On Web hosted outside localhost/127.0.0.1, `Uri.base.origin`.
+  /// 3. Otherwise the production Cloud Run service URL for Android and local Web.
   static String get defaultApiBaseUrl => resolveDefaultApiBaseUrl(
         baseUri: Uri.base,
         isWeb: _isWebEnv,
@@ -37,7 +39,7 @@ class AppConfig {
         return baseUri.origin;
       }
     }
-    return localFallbackApiBaseUrl;
+    return defaultCloudRunApiBaseUrl;
   }
 
   static const Duration requestTimeout = Duration(seconds: 30);

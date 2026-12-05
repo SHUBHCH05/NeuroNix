@@ -275,7 +275,7 @@ void main() {
     expect(submission.scoreAwarded, 10);
   });
 
-  test('AppConfig resolves Cloud Run same-origin vs local dev defaults', () {
+  test('AppConfig resolves Cloud Run defaults, same-origin Web, and overrides', () {
     expect(
       AppConfig.resolveDefaultApiBaseUrl(
         baseUri: Uri.parse('https://neuronix-12345.a.run.app/app'),
@@ -288,14 +288,14 @@ void main() {
         baseUri: Uri.parse('http://localhost:52000/'),
         isWeb: true,
       ),
-      'http://127.0.0.1:8000',
+      AppConfig.defaultCloudRunApiBaseUrl,
     );
     expect(
       AppConfig.resolveDefaultApiBaseUrl(
         baseUri: Uri.parse('http://127.0.0.1:8080/'),
         isWeb: true,
       ),
-      'http://127.0.0.1:8000',
+      AppConfig.defaultCloudRunApiBaseUrl,
     );
     expect(
       AppConfig.resolveDefaultApiBaseUrl(
@@ -310,12 +310,26 @@ void main() {
         baseUri: Uri.parse('https://neuronix-12345.a.run.app/'),
         isWeb: false,
       ),
-      'http://127.0.0.1:8000',
+      AppConfig.defaultCloudRunApiBaseUrl,
     );
 
     const defaultSettings = AppSettings();
+    expect(defaultSettings.apiBaseUrl, AppConfig.defaultCloudRunApiBaseUrl);
     expect(defaultSettings.hasCustomApiBaseUrl, false);
     expect(defaultSettings.toJson().containsKey('api_base_url'), false);
+
+    final staleLocal = AppSettings.fromJson(<String, dynamic>{
+      'api_base_url': AppConfig.localFallbackApiBaseUrl,
+    });
+    expect(staleLocal.apiBaseUrl, AppConfig.defaultCloudRunApiBaseUrl);
+    expect(staleLocal.hasCustomApiBaseUrl, false);
+
+    final explicitLocal = AppSettings.fromJson(<String, dynamic>{
+      'api_base_url': AppConfig.localFallbackApiBaseUrl,
+      'has_custom_api_base_url': true,
+    });
+    expect(explicitLocal.apiBaseUrl, AppConfig.localFallbackApiBaseUrl);
+    expect(explicitLocal.hasCustomApiBaseUrl, true);
 
     final customSettings =
         defaultSettings.copyWith(apiBaseUrl: 'https://api.neuronix.example');

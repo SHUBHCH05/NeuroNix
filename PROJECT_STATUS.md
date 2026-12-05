@@ -44,7 +44,7 @@
 - **Frontend static analysis:** `dart analyze` -> `No issues found!`.
 - **Frontend tests:** `flutter test --no-pub` -> `8/8` passed (`test/core_logic_test.dart` + `test/widget_test.dart`).
 - **Frontend Web build:** `flutter build web --no-pub` -> succeeded (`build/web`).
-- **Cloud Run Unified Deployment:** Deployed `neuronix` (`neuronix-516806`, `asia-south1`) at `https://neuronix-869078600313.asia-south1.run.app`; verified `/health` (`200`, all capabilities enabled), `/` (`200` Flutter Web SPA), and `/api/nonexistent` (`404` JSON). Note: Cloud Run container SQLite storage is ephemeral per instance; configure `DATABASE_URL` to a managed database for durable cross-revision persistence.
+- **Cloud Run Unified Deployment:** Deployed `neuronix` (`neuronix-516806`, `asia-south1`) at `https://neuronix-869078600313.asia-south1.run.app`; verified `/health` (`200`, all capabilities enabled), `/` (`200` Flutter Web SPA), and `/api/nonexistent` (`404` JSON). Frontend default API URL (`AppConfig.defaultApiBaseUrl`) is configured to `https://neuronix-869078600313.asia-south1.run.app` (with `Uri.base.origin` for hosted Web and `--dart-define=API_BASE_URL=...` override for local backend dev). Note: Cloud Run container SQLite storage is ephemeral per instance; configure `DATABASE_URL` to a managed database for durable cross-revision persistence.
 
 ## Exact Run Commands
 - **Backend tests (uv / CPython 3.12):**

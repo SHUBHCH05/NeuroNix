@@ -48,11 +48,9 @@ D:\Flutter\flutter\bin\flutter.bat test
 D:\Flutter\flutter\bin\flutter.bat run -d chrome
 ```
 
-To point the frontend at a non-default backend URL:
+By default, Flutter Web (local dev) and Android point to the deployed Cloud Run API (`https://neuronix-869078600313.asia-south1.run.app`), while hosted Web deployments automatically use same-origin (`Uri.base.origin`). To point the frontend at a local backend instead:
 ```powershell
 D:\Flutter\flutter\bin\flutter.bat run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
-
-When hosted via the unified Cloud Run container (`Dockerfile`), the Web frontend automatically defaults to same-origin API calls (`Uri.base.origin`) unless `API_BASE_URL` is explicitly overridden.
 
 See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for verified milestone status, run commands, and platform limitations.

@@ -96,9 +96,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
             children: <Widget>[
               TextField(
                 controller: _urlCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Security Service Base URL',
-                  hintText: 'http://127.0.0.1:8000',
+                  hintText: AppConfig.defaultApiBaseUrl,
                 ),
               ),
               const SizedBox(height: 12),
