@@ -15,6 +15,7 @@ from pypdf import PdfReader
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.i18n import localize_risk_label, normalize_language, t
 from app.integrations.gemini import GeminiClient
 from app.integrations.virustotal import VirusTotalClient
 from app.schemas.analyze import (
@@ -382,6 +383,7 @@ async def check_file_hash(
     db: Session,
 ) -> FileHashCheckResponse:
     """Check SHA-256 against threat intelligence before any file upload."""
+    lang = normalize_language(request.language)
     safe_name = sanitize_filename(request.filename, fallback="unknown.bin")
     vt_client = VirusTotalClient(settings)
     vt_res = await vt_client.check_file_hash(request.sha256)
@@ -399,27 +401,27 @@ async def check_file_hash(
         known_threat = True
         score = min(100, 65 + findings.malicious_count * 5 + findings.suspicious_count * 3)
         confirmed_indicators.append(
-            f"External threat intelligence matched SHA-256 ({findings.malicious_count} malicious, {findings.suspicious_count} suspicious)."
+            t(
+                lang,
+                "hash_known_threat_conf",
+                malicious=findings.malicious_count,
+                suspicious=findings.suspicious_count,
+            )
         )
-        warning_signs.append("This file hash is flagged by external security engines.")
-        privacy_explanation = (
-            "File hash matched existing threat intelligence records; no file bytes were uploaded."
-        )
+        warning_signs.append(t(lang, "hash_known_threat_warn"))
+        privacy_explanation = t(lang, "hash_known_threat_privacy")
+        findings.note = t(lang, "scanner_note_external_detected")
     elif findings.status == "completed":
         score = 10
-        privacy_explanation = (
-            "File hash was found in external threat intelligence with zero engine detections. "
-            "Zero detections do not guarantee a file is safe; upload for full static inspection if unsure."
-        )
+        privacy_explanation = t(lang, "hash_clean_privacy")
+        findings.note = t(lang, "scanner_note_zero_unsafe")
     else:
         consent_required = True
         inconclusive = True
         score = 20
-        suspicious_indicators.append("File hash is unknown to external threat intelligence.")
-        privacy_explanation = (
-            "This file hash is not present in external threat intelligence (or external lookup is unavailable). "
-            "No file contents have been uploaded externally. Explicit consent is required before sending the file to an external scanner."
-        )
+        suspicious_indicators.append(t(lang, "hash_unknown_susp"))
+        privacy_explanation = t(lang, "hash_unknown_privacy")
+        findings.note = t(lang, "scanner_note_unavailable")
 
     risk_category, final_score, confidence = classify_risk(
         score,
@@ -429,13 +431,13 @@ async def check_file_hash(
 
     recommendations = (
         [
-            "Do not open or install this file.",
-            "Delete the file if received from an untrusted source.",
+            t(lang, "file_rec_do_not_open"),
+            t(lang, "file_rec_delete"),
         ]
         if known_threat
         else [
-            "Run local static inspection before opening the file.",
-            "Only grant external upload consent if the file does not contain private or confidential documents.",
+            t(lang, "file_rec_review_consent"),
+            t(lang, "file_rec_verified_senders"),
         ]
     )
 
@@ -462,12 +464,13 @@ async def check_file_hash(
             ai_interpretation=AIInterpretation(
                 mode="simulated",
                 is_fallback=False,
-                summary="Hash-only pre-check completed without uploading file bytes.",
+                summary=t(lang, "hash_ai_summary"),
                 detected_tactics=[],
                 reasoning=privacy_explanation,
+                disclaimer=t(lang, "ai_disclaimer_advisory"),
             ),
             recommended_actions=recommendations,
-            metadata={"known_threat": known_threat, "consent_required": consent_required},
+            metadata={"known_threat": known_threat, "consent_required": consent_required, "language": lang},
         )
         incident_id = incident.id
         created_at = incident.created_at
@@ -498,10 +501,12 @@ async def analyze_uploaded_file(
     content_type: Optional[str],
     external_upload_consent: bool,
     save_to_history: bool,
+    language: str = "en",
     settings: Settings,
     db: Session,
 ) -> FileAnalyzeResponse:
     """Safely inspect an uploaded file locally and optionally query/upload to VirusTotal."""
+    lang = normalize_language(language)
     safe_name = sanitize_filename(raw_filename, fallback="upload.bin")
     ext = validate_supported_file_extension(safe_name)
     file_category = EXTENSION_TO_CATEGORY[ext]
@@ -552,7 +557,7 @@ async def analyze_uploaded_file(
     extracted_urls = list(
         file_inspection.get("extracted_urls") or file_inspection.get("embedded_urls") or []
     )
-    url_score, url_findings = inspect_url_heuristics(extracted_urls)
+    url_score, url_findings = inspect_url_heuristics(extracted_urls, language=lang)
     score += url_score
     for uf in url_findings:
         suspicious_indicators.append(uf)
@@ -573,9 +578,17 @@ async def analyze_uploaded_file(
         if scanner_findings.malicious_count > 0 or scanner_findings.suspicious_count > 0:
             score += min(50, scanner_findings.malicious_count * 6 + scanner_findings.suspicious_count * 3)
             confirmed_indicators.append(
-                f"External threat intelligence detected threats ({scanner_findings.malicious_count} malicious, {scanner_findings.suspicious_count} suspicious)."
+                t(
+                    lang,
+                    "hash_known_threat_conf",
+                    malicious=scanner_findings.malicious_count,
+                    suspicious=scanner_findings.suspicious_count,
+                )
             )
-            warning_signs.append("External security engines flagged this file hash as malicious/suspicious.")
+            warning_signs.append(t(lang, "hash_known_threat_warn"))
+            scanner_findings.note = t(lang, "scanner_note_external_detected")
+        else:
+            scanner_findings.note = t(lang, "scanner_note_zero_unsafe")
     elif scanner_findings.status == "not_found":
         if external_upload_consent:
             upload_res = await vt_client.upload_file(file_bytes, safe_name)
@@ -583,28 +596,32 @@ async def analyze_uploaded_file(
             if scanner_findings.malicious_count > 0 or scanner_findings.suspicious_count > 0:
                 score += min(50, scanner_findings.malicious_count * 6 + scanner_findings.suspicious_count * 3)
                 confirmed_indicators.append(
-                    f"External file scan flagged threats ({scanner_findings.malicious_count} malicious)."
+                    t(
+                        lang,
+                        "hash_known_threat_conf",
+                        malicious=scanner_findings.malicious_count,
+                        suspicious=scanner_findings.suspicious_count,
+                    )
                 )
+                scanner_findings.note = t(lang, "scanner_note_external_detected")
+            else:
+                scanner_findings.note = t(lang, "scanner_note_zero_unsafe")
         else:
             consent_required = True
-            privacy_explanation = (
-                "File hash is not indexed in external threat intelligence. Local static inspection completed "
-                "without sending file bytes externally. Enable external upload consent to submit this file for multi-engine scanning."
-            )
+            privacy_explanation = t(lang, "file_privacy_no_consent")
             scanner_findings = ScannerFindings(
                 provider="virustotal",
                 status="skipped_no_consent",
                 queried_externally=False,
                 static_findings=confirmed_indicators[:10],
-                note="External file upload skipped because external_upload_consent is false. Zero detections do not guarantee safety.",
+                note=t(lang, "file_scanner_skipped_note"),
             )
     else:
         # VT unavailable / no API key
         scanner_findings.static_findings = confirmed_indicators[:10]
+        scanner_findings.note = t(lang, "scanner_note_unavailable")
         if not vt_client.is_configured and not external_upload_consent:
-            privacy_explanation = (
-                "Local static inspection completed. External multi-engine lookup is not configured."
-            )
+            privacy_explanation = t(lang, "file_privacy_unconfigured")
 
     scanner_findings.static_findings = list(dict.fromkeys(scanner_findings.static_findings + confirmed_indicators))[:15]
 
@@ -631,42 +648,51 @@ async def analyze_uploaded_file(
             "scanner_malicious_count": scanner_findings.malicious_count,
             "preliminary_risk": risk_category.value,
         }
-        ai_interpretation = await gemini_client.interpret_security_signals("file", ai_context)
+        ai_interpretation = await gemini_client.interpret_security_signals(
+            "file", ai_context, language=lang
+        )
 
+    risk_label = localize_risk_label(risk_category.value, lang)
     if ai_interpretation is None:
         ai_interpretation = AIInterpretation(
             mode="fallback_heuristic" if gemini_client.is_configured else "simulated",
             is_fallback=gemini_client.is_configured,
-            summary=(
-                f"Local static inspection rated this {file_category.upper()} file as {risk_category.value} ({final_score}/100)."
+            summary=t(
+                lang,
+                "file_ai_summary",
+                file_type=file_category.upper(),
+                risk_label=risk_label,
+                score=final_score,
             ),
             detected_tactics=[file_category, "static_inspection"],
             reasoning=" ".join(warning_signs[:3])
             if warning_signs
-            else "No dangerous static structures were identified, though zero detections do not guarantee safety.",
-            disclaimer="Advisory interpretation separate from deterministic static and external scanner findings.",
+            else t(lang, "file_ai_clean_reasoning"),
+            disclaimer=t(lang, "ai_disclaimer_advisory"),
         )
 
-    explanation = (
-        f"{file_category.upper()} file '{safe_name}' assessed as {risk_category.value} ({final_score}/100). "
-        + (
-            " ".join(warning_signs[:3])
-            if warning_signs
-            else "No static red flags detected, though zero detections do not prove the file is safe."
-        )
+    detail = " ".join(warning_signs[:3]) if warning_signs else t(lang, "file_explanation_clean")
+    explanation = t(
+        lang,
+        "file_explanation",
+        file_type=file_category.upper(),
+        filename=safe_name,
+        risk_label=risk_label,
+        score=final_score,
+        detail=detail,
     )
 
     recommended_actions: List[str] = []
     if risk_category in (RiskCategory.HIGH_RISK, RiskCategory.CRITICAL_RISK):
-        recommended_actions.append("Do not open, execute, or install this file.")
+        recommended_actions.append(t(lang, "file_rec_do_not_open"))
         if file_category == "apk":
-            recommended_actions.append("Never install APKs shared via chat links or unknown senders.")
-        recommended_actions.append("Delete the file and block the sender if unexpected.")
+            recommended_actions.append(t(lang, "file_rec_no_apk_chat"))
+        recommended_actions.append(t(lang, "file_rec_delete"))
     elif consent_required:
-        recommended_actions.append("Review local findings before deciding whether to grant external scan consent.")
-        recommended_actions.append("Only open files from verified, expected senders.")
+        recommended_actions.append(t(lang, "file_rec_review_consent"))
+        recommended_actions.append(t(lang, "file_rec_verified_senders"))
     else:
-        recommended_actions.append("Even with low static risk, verify the sender before opening.")
+        recommended_actions.append(t(lang, "file_rec_low_caution"))
 
     incident_id: Optional[str] = None
     created_at = datetime.now(timezone.utc)

@@ -23,6 +23,8 @@ async def health_check(settings: Settings = Depends(get_settings)) -> HealthResp
             "settings": True,
             "threat_intelligence": True,
             "security_training": True,
+            "multilingual": True,
+            "supported_languages": ["en", "hi", "mr"],
             "external_threat_intel_configured": settings.has_virustotal_key,
             "ai_interpretation_configured": settings.has_gemini_key,
         },

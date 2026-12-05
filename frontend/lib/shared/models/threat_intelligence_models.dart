@@ -13,6 +13,7 @@ class ThreatCorrelationRequest {
     this.paymentIds = const <String>[],
     this.impersonatedOrgs = const <String>[],
     this.text,
+    this.language = 'en',
   });
 
   final String? incidentId;
@@ -24,6 +25,7 @@ class ThreatCorrelationRequest {
   final List<String> paymentIds;
   final List<String> impersonatedOrgs;
   final String? text;
+  final String language;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
@@ -37,6 +39,7 @@ class ThreatCorrelationRequest {
       if (paymentIds.isNotEmpty) 'payment_ids': paymentIds,
       if (impersonatedOrgs.isNotEmpty) 'impersonated_orgs': impersonatedOrgs,
       if (text != null && text!.trim().isNotEmpty) 'text': text!.trim(),
+      'language': language,
     };
   }
 }

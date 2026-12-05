@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../localization/app_strings.dart';
+
 /// Eight primary navigation sections of NeuroNix.
 enum AppSection {
   home(
@@ -62,4 +64,30 @@ enum AppSection {
   final String shortLabel;
   final IconData icon;
   final IconData selectedIcon;
+
+  String localizedLabel(AppStrings s) {
+    return switch (this) {
+      AppSection.home => s.t('nav_home'),
+      AppSection.messages => s.t('nav_messages'),
+      AppSection.files => s.t('nav_files'),
+      AppSection.calls => s.t('nav_calls'),
+      AppSection.threatIntel => s.t('nav_threat_intel'),
+      AppSection.history => s.t('nav_history'),
+      AppSection.training => s.t('nav_training'),
+      AppSection.settings => s.t('nav_settings'),
+    };
+  }
+
+  String localizedShortLabel(AppStrings s) {
+    return switch (this) {
+      AppSection.home => s.t('nav_home_short'),
+      AppSection.messages => s.t('nav_messages_short'),
+      AppSection.files => s.t('nav_files_short'),
+      AppSection.calls => s.t('nav_calls_short'),
+      AppSection.threatIntel => s.t('nav_threat_intel_short'),
+      AppSection.history => s.t('nav_history_short'),
+      AppSection.training => s.t('nav_training_short'),
+      AppSection.settings => s.t('nav_settings_short'),
+    };
+  }
 }

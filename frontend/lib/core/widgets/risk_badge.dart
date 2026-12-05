@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_constants.dart';
+import '../localization/locale_scope.dart';
 import '../theme/app_colors.dart';
 
 class RiskBadge extends StatelessWidget {
@@ -28,6 +29,7 @@ class RiskBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.paletteFor(category);
+    final displayLabel = category.localizedLabel(context.appLanguage);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       padding: EdgeInsets.symmetric(
@@ -45,7 +47,7 @@ class RiskBadge extends StatelessWidget {
           Icon(_icon, size: compact ? 14 : 16, color: palette.foreground),
           const SizedBox(width: 6),
           Text(
-            score != null ? '${category.label} · $score/100' : category.label,
+            score != null ? '$displayLabel · $score/100' : displayLabel,
             style: TextStyle(
               color: palette.foreground,
               fontSize: compact ? 12 : 13,

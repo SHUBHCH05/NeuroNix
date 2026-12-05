@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../shared/models/health_status.dart';
 import '../constants/app_constants.dart';
 import '../constants/navigation_items.dart';
+import '../localization/app_language.dart';
+import '../localization/locale_scope.dart';
 import '../theme/app_colors.dart';
 import 'status_banner.dart';
 
@@ -29,6 +31,7 @@ class ResponsiveShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= _desktopBreakpoint;
 
@@ -45,7 +48,7 @@ class ResponsiveShell extends StatelessWidget {
               child: Column(
                 children: <Widget>[
                   _TopHeader(
-                    title: currentSection.label,
+                    title: currentSection.localizedLabel(l10n),
                     health: health,
                     isCheckingHealth: isCheckingHealth,
                     onRefreshHealth: onRefreshHealth,
@@ -85,10 +88,12 @@ class ResponsiveShell extends StatelessWidget {
       backgroundColor: AppColors.surfaceSubtle,
       appBar: AppBar(
         title: Text(
-          currentSection.label,
+          currentSection.localizedLabel(l10n),
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
         actions: <Widget>[
+          const _LanguageSwitcher(),
+          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: ServiceStatusPill(
@@ -130,11 +135,55 @@ class ResponsiveShell extends StatelessWidget {
                 (s) => NavigationDestination(
                   icon: Icon(s.icon),
                   selectedIcon: Icon(s.selectedIcon),
-                  label: s.shortLabel,
+                  label: s.localizedShortLabel(l10n),
                 ),
               )
               .toList(),
         ),
+      ),
+    );
+  }
+}
+
+class _LanguageSwitcher extends StatelessWidget {
+  const _LanguageSwitcher();
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppLocaleScope.of(context);
+    final current = scope.language;
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: AppLanguage.values.map((lang) {
+          final selected = lang == current;
+          return InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: selected ? null : () => scope.onLanguageChanged(lang),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.accentPrimary : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                lang.shortCode,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : AppColors.textSecondary,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -176,6 +225,7 @@ class _NavList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -197,11 +247,11 @@ class _NavList extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
+                    const Text(
                       AppConstants.appName,
                       style: TextStyle(
                         fontSize: 16,
@@ -210,8 +260,8 @@ class _NavList extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Digital Security',
-                      style: TextStyle(
+                      l10n.t('app_tagline'),
+                      style: const TextStyle(
                         fontSize: 11,
                         color: AppColors.textMuted,
                       ),
@@ -255,7 +305,7 @@ class _NavList extends StatelessWidget {
                           const SizedBox(width: 11),
                           Expanded(
                             child: Text(
-                              section.label,
+                              section.localizedLabel(l10n),
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: selected
@@ -277,11 +327,11 @@ class _NavList extends StatelessWidget {
           ),
         ),
         const Divider(),
-        const Padding(
-          padding: EdgeInsets.all(16),
+        Padding(
+          padding: const EdgeInsets.all(16),
           child: Text(
-            'Security assessments highlight risk signals only and do not guarantee safety.',
-            style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+            l10n.t('footer_disclaimer'),
+            style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
           ),
         ),
       ],
@@ -322,6 +372,8 @@ class _TopHeader extends StatelessWidget {
             ),
           ),
           const Spacer(),
+          const _LanguageSwitcher(),
+          const SizedBox(width: 12),
           ServiceStatusPill(
             health: health,
             isChecking: isCheckingHealth,

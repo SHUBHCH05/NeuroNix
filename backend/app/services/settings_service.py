@@ -24,6 +24,7 @@ def _get_or_create_row(db: Session, settings_config: Settings) -> UserSettings:
             history_retention_days=settings_config.default_retention_days,
             redact_sensitive_previews=True,
             preferred_call_monitor_mode=CallMonitorMode.UNSAVED_ONLY.value,
+            preferred_language="en",
             updated_at=datetime.now(timezone.utc),
         )
         db.add(row)
@@ -42,6 +43,7 @@ def get_user_settings(db: Session, settings_config: Settings) -> UserSettingsRes
         history_retention_days=row.history_retention_days,
         redact_sensitive_previews=row.redact_sensitive_previews,
         preferred_call_monitor_mode=CallMonitorMode(row.preferred_call_monitor_mode),
+        preferred_language=row.preferred_language or "en",
         updated_at=row.updated_at,
     )
 
@@ -59,6 +61,7 @@ def update_user_settings(
     row.history_retention_days = payload.history_retention_days
     row.redact_sensitive_previews = payload.redact_sensitive_previews
     row.preferred_call_monitor_mode = payload.preferred_call_monitor_mode.value
+    row.preferred_language = payload.preferred_language
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
@@ -69,5 +72,6 @@ def update_user_settings(
         history_retention_days=row.history_retention_days,
         redact_sensitive_previews=row.redact_sensitive_previews,
         preferred_call_monitor_mode=CallMonitorMode(row.preferred_call_monitor_mode),
+        preferred_language=row.preferred_language or "en",
         updated_at=row.updated_at,
     )

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utilities/formatters.dart';
 import '../../../core/widgets/section_card.dart';
@@ -118,14 +119,14 @@ class _AndroidCallMonitorCardState extends State<AndroidCallMonitorCard> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     if (!widget.integrationService.isSupportedOnCurrentPlatform) {
-      return const SectionCard(
-        title: 'Android Call Recording Folder Monitor',
-        subtitle: 'Available on Android devices only',
+      return SectionCard(
+        title: l10n.t('android_call_web_title'),
+        subtitle: l10n.t('android_call_web_sub'),
         child: InfoBanner(
           icon: Icons.phone_android,
-          message:
-              'Storage Access Framework folder monitoring runs on Android builds only. On Web, use manual audio upload above.',
+          message: l10n.t('android_call_web_msg'),
         ),
       );
     }

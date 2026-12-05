@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/constants/navigation_items.dart';
+import 'core/localization/app_language.dart';
+import 'core/localization/app_strings.dart';
+import 'core/localization/locale_scope.dart';
 import 'core/networking/api_client.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/responsive_shell.dart';
@@ -229,20 +232,38 @@ class _NeuroNixAppState extends State<NeuroNixApp> {
     return status.isConnected;
   }
 
+  Future<void> _changeLanguage(AppLanguage language) async {
+    if (_settings.preferredLanguage == language) return;
+    final updated = _settings.copyWith(preferredLanguage: language);
+    setState(() => _settings = updated);
+    await _localStorage.saveSettings(updated);
+    try {
+      await _apiService.updateSettings(updated);
+    } on ApiException {
+      // Local language preference still applies immediately.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'NeuroNix Security',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      home: ResponsiveShell(
-        currentSection: _currentSection,
-        onSelectSection: (section) =>
-            setState(() => _currentSection = section),
-        health: _health,
-        isCheckingHealth: _isCheckingHealth,
-        onRefreshHealth: _refreshHealth,
-        body: _buildSectionBody(),
+    final lang = _settings.preferredLanguage;
+    return AppLocaleScope(
+      language: lang,
+      strings: AppStrings(lang),
+      onLanguageChanged: _changeLanguage,
+      child: MaterialApp(
+        title: 'NeuroNix Security',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        home: ResponsiveShell(
+          currentSection: _currentSection,
+          onSelectSection: (section) =>
+              setState(() => _currentSection = section),
+          health: _health,
+          isCheckingHealth: _isCheckingHealth,
+          onRefreshHealth: _refreshHealth,
+          body: _buildSectionBody(),
+        ),
       ),
     );
   }
@@ -302,6 +323,7 @@ class _NeuroNixAppState extends State<NeuroNixApp> {
         ),
       AppSection.training => SecurityTrainingScreen(
           apiService: _apiService,
+          language: _settings.preferredLanguage.code,
         ),
       AppSection.settings => PrivacySettingsScreen(
           settings: _settings,

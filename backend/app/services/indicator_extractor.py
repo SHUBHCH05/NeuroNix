@@ -4,6 +4,7 @@ import re
 from typing import Iterable, List, Set, Tuple
 from urllib.parse import urlparse
 
+from app.i18n import t
 from app.schemas.common import ExtractedIndicators
 
 URL_RE = re.compile(
@@ -24,26 +25,26 @@ SHA256_RE = re.compile(r"\b[a-fA-F0-9]{64}\b")
 MD5_RE = re.compile(r"\b[a-fA-F0-9]{32}\b")
 
 KNOWN_ORGS = {
-    "RBI": ["rbi", "reserve bank"],
-    "SBI": ["sbi", "state bank of india", "yono"],
-    "HDFC Bank": ["hdfc"],
-    "ICICI Bank": ["icici"],
-    "Axis Bank": ["axis bank"],
-    "Kotak Bank": ["kotak"],
-    "Paytm": ["paytm"],
-    "PhonePe": ["phonepe"],
-    "Google Pay": ["google pay", "gpay"],
-    "Police / Cyber Cell": ["cyber cell", "cyber police", "police department", "crime branch"],
-    "CBI": ["cbi", "central bureau of investigation"],
-    "Enforcement Directorate": ["enforcement directorate", "ed notice"],
-    "Income Tax Department": ["income tax", "incometax", "tax refund"],
-    "TRAI": ["trai", "telecom regulatory"],
-    "Customs / Courier": ["customs", "fedex", "dhl", "bluedart", "india post"],
-    "UIDAI / Aadhaar": ["uidai", "aadhaar", "aadhar"],
-    "EPFO": ["epfo", "provident fund"],
-    "Amazon": ["amazon"],
+    "RBI": ["rbi", "reserve bank", "रिजर्व बैंक", "आरबीआई", "रिझर्व्ह बँक"],
+    "SBI": ["sbi", "state bank of india", "yono", "एसबीआई", "भारतीय स्टेट बैंक", "स्टेट बँक"],
+    "HDFC Bank": ["hdfc", "एचडीएफसी"],
+    "ICICI Bank": ["icici", "आईसीआईसीआई"],
+    "Axis Bank": ["axis bank", "एक्सिस बैंक"],
+    "Kotak Bank": ["kotak", "कोटक"],
+    "Paytm": ["paytm", "पेटीएम"],
+    "PhonePe": ["phonepe", "फोनपे"],
+    "Google Pay": ["google pay", "gpay", "गूगल पे", "गुगल पे"],
+    "Police / Cyber Cell": ["cyber cell", "cyber police", "police department", "crime branch", "पुलिस", "पोलीस", "साइबर सेल", "सायबर सेल", "क्राइम ब्रांच"],
+    "CBI": ["cbi", "central bureau of investigation", "सीबीआई"],
+    "Enforcement Directorate": ["enforcement directorate", "ed notice", "प्रवर्तन निदेशालय"],
+    "Income Tax Department": ["income tax", "incometax", "tax refund", "आयकर"],
+    "TRAI": ["trai", "telecom regulatory", "ट्राई"],
+    "Customs / Courier": ["customs", "fedex", "dhl", "bluedart", "india post", "कस्टम", "पार्सल"],
+    "UIDAI / Aadhaar": ["uidai", "aadhaar", "aadhar", "आधार"],
+    "EPFO": ["epfo", "provident fund", "पीएफ"],
+    "Amazon": ["amazon", "अमेज़न", "अ‍ॅमेझॉन"],
     "Microsoft": ["microsoft", "windows defender"],
-    "WhatsApp": ["whatsapp"],
+    "WhatsApp": ["whatsapp", "व्हाट्सएप", "व्हॉट्सअ‍ॅप"],
 }
 
 URL_SHORTENERS = {
@@ -186,7 +187,7 @@ def extract_indicators(
     )
 
 
-def inspect_url_heuristics(urls: List[str]) -> Tuple[int, List[str]]:
+def inspect_url_heuristics(urls: List[str], language: str = "en") -> Tuple[int, List[str]]:
     """Inspect URLs for phishing/obfuscation traits and return (score_delta, findings)."""
     score = 0
     findings: List[str] = []
@@ -198,26 +199,26 @@ def inspect_url_heuristics(urls: List[str]) -> Tuple[int, List[str]]:
             continue
         if host in URL_SHORTENERS:
             score += 18
-            findings.append(f"Shortened URL obscures final destination ({host}).")
+            findings.append(t(language, "url_shortener", host=host))
         if ip_re.match(host):
             score += 25
-            findings.append(f"Direct IP-address URL detected ({host}) instead of an official domain.")
+            findings.append(t(language, "url_ip_literal", host=host))
         if "xn--" in host:
             score += 22
-            findings.append(f"Punycode / internationalized lookalike domain detected ({host}).")
+            findings.append(t(language, "url_punycode", host=host))
         if any(host.endswith(tld) for tld in SUSPICIOUS_TLDS):
             score += 15
-            findings.append(f"High-risk or unusual top-level domain detected ({host}).")
+            findings.append(t(language, "url_risky_tld", host=host))
         if "@" in url.split("://", 1)[-1].split("/", 1)[0]:
             score += 25
-            findings.append(f"URL uses '@' credential/obfuscation syntax ({host}).")
+            findings.append(t(language, "url_at_syntax", host=host))
         if url.lower().startswith("http://") and any(
             kw in url.lower() for kw in ("kyc", "login", "verify", "bank", "pay", "update", "apk")
         ):
             score += 14
-            findings.append(f"Unencrypted HTTP link requests sensitive action ({host}).")
+            findings.append(t(language, "url_http_sensitive", host=host))
         if host.count("-") >= 3 or len(host) > 45:
             score += 10
-            findings.append(f"Heavily hyphenated or unusually long domain name ({host}).")
+            findings.append(t(language, "url_long_hyphen", host=host))
 
     return min(score, 45), _dedupe_preserve(findings, limit=10)

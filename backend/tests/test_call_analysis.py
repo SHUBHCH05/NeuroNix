@@ -71,7 +71,7 @@ def test_call_with_consent_unavailable_never_fabricates_transcript(
 ) -> None:
     test_settings.gemini_api_key = "fake-key"
 
-    async def _fail_transcribe(self, audio_bytes, mime_type):
+    async def _fail_transcribe(self, audio_bytes, mime_type, language="en"):
         return GeminiAudioResult(
             success=False,
             error="External audio transcription unavailable (status 401).",
@@ -97,7 +97,7 @@ def test_call_transcribed_scam_analysis_and_history_save(
 ) -> None:
     test_settings.gemini_api_key = "fake-key"
 
-    async def _scam_transcribe(self, audio_bytes, mime_type):
+    async def _scam_transcribe(self, audio_bytes, mime_type, language="en"):
         return GeminiAudioResult(
             success=True,
             transcript=(

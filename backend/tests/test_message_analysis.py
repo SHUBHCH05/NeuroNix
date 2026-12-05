@@ -107,7 +107,7 @@ def test_gemini_failure_falls_back_gracefully_and_vt_url_hit_marks_critical(
     test_settings.gemini_api_key = "fake-invalid-key"
     test_settings.virustotal_api_key = "fake-vt-key"
 
-    async def _fail_gemini(self, analysis_kind, summary_context):
+    async def _fail_gemini(self, analysis_kind, summary_context, language="en"):
         return None
 
     async def _vt_malicious_url(self, target_url):

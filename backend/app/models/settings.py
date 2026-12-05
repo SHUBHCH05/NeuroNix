@@ -26,6 +26,7 @@ class UserSettings(Base):
     preferred_call_monitor_mode: Mapped[str] = mapped_column(
         String(32), default="unsaved_only"
     )
+    preferred_language: Mapped[str] = mapped_column(String(8), default="en")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utc_now, onupdate=_utc_now
     )

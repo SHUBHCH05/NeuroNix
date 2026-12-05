@@ -7,6 +7,7 @@ from typing import Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.i18n import localize_risk_label, normalize_language, t
 from app.integrations.gemini import GeminiClient
 from app.integrations.virustotal import VirusTotalClient
 from app.schemas.analyze import MessageAnalyzeRequest, MessageAnalyzeResponse
@@ -25,8 +26,6 @@ class ScamRule:
     tactic: str
     weight: int
     patterns: Tuple[str, ...]
-    warning: str
-    recommendation: str
 
 
 SCAM_RULES: Tuple[ScamRule, ...] = (
@@ -36,9 +35,9 @@ SCAM_RULES: Tuple[ScamRule, ...] = (
         patterns=(
             r"\b(?:share|send|verify|enter|confirm|forward)\b.{0,30}\b(?:otp|one[- ]time password|pin|cvv|mpin|upi pin|password|passcode|netbanking)\b",
             r"\b(?:otp|cvv|mpin|atm pin)\b.{0,25}\b(?:required|needed|mandatory|expire|verify)\b",
+            r"(?:ओटीपी|पिन|सीवीवी|पासवर्ड).{0,30}(?:बताएं|बताओ|भेजें|भेजो|शेयर|सांगा|पाठवा|शेअर|टाका|दाखवा)",
+            r"(?:share karo|bhejo|batao|sanga|pathva).{0,25}\b(?:otp|pin|cvv|password)\b",
         ),
-        warning="Requests sensitive authentication credentials (OTP, PIN, CVV, or password).",
-        recommendation="Never share an OTP, PIN, CVV, or password with anyone—legitimate banks and support teams never ask for them.",
     ),
     ScamRule(
         tactic="fake_kyc_or_account_block",
@@ -46,9 +45,9 @@ SCAM_RULES: Tuple[ScamRule, ...] = (
         patterns=(
             r"\b(?:kyc|pan card|aadhaar|aadhar|sim)\b.{0,30}\b(?:update|pending|expired|suspended|blocked|deactivated|freeze|verify)\b",
             r"\b(?:account|card|upi|wallet|electricity|power)\b.{0,25}\b(?:blocked|suspended|disconnected|terminated|frozen)\b",
+            r"(?:केवाईसी|केवायसी|खाता|खाते|बँक खाते|बैंक खाता|सिम).{0,35}(?:बंद|ब्लॉक|निलंबित|अपडेट|सत्यापित|अद्यतन)",
+            r"(?:khata|khate|sim|kyc).{0,25}(?:band|block|update|expire)",
         ),
-        warning="Uses fake KYC expiration or account/service disconnection claims.",
-        recommendation="Verify account or KYC status exclusively inside the official app or by calling the number on the back of your card.",
     ),
     ScamRule(
         tactic="digital_arrest_authority_impersonation",
@@ -56,9 +55,9 @@ SCAM_RULES: Tuple[ScamRule, ...] = (
         patterns=(
             r"\b(?:digital arrest|money laundering|narcotics|illegal parcel|drugs found|customs seized|arrest warrant|non[- ]bailable)\b",
             r"\b(?:cbi|enforcement directorate|cyber crime|crime branch|trai|supreme court|police)\b.{0,35}\b(?:case|fir|legal action|warrant|video call|skype|whatsapp call|clearance)\b",
+            r"(?:डिजिटल अरेस्ट|अटक|गिरफ्तार|गिरफ्तारी|पार्सल|ड्रग्स|वारंट|वॉरंट)",
+            r"(?:सीबीआई|पुलिस|पोलीस|कस्टम|सायबर|साइबर).{0,35}(?:केस|कार्रवाई|कारवाई|वीडियो कॉल|व्हिडिओ कॉल|जांच|तपास)",
         ),
-        warning="Exhibits 'digital arrest' or law-enforcement impersonation intimidation tactics.",
-        recommendation="Law enforcement does not conduct 'digital arrests' or demand clearance payments over phone or video calls. Disconnect immediately.",
     ),
     ScamRule(
         tactic="remote_access_support_scam",
@@ -66,9 +65,8 @@ SCAM_RULES: Tuple[ScamRule, ...] = (
         patterns=(
             r"\b(?:anydesk|teamviewer|quicksupport|rustdesk|ammyy|screen share|remote support)\b",
             r"\b(?:customer care|helpline|support agent|refund team)\b.{0,35}\b(?:install|download|apk|code|id)\b",
+            r"(?:एनीडेस्क|टीमव्यूअर|स्क्रीन शेयर|स्क्रीन शेअर|ऐप डाउनलोड|ऍप डाउनलोड|इंस्टॉल करा|इंस्टॉल करें)",
         ),
-        warning="Directs victim to install remote-access software or unverified support tools.",
-        recommendation="Never install screen-sharing or remote-access apps at the request of an unsolicited caller or support message.",
     ),
     ScamRule(
         tactic="payment_manipulation",
@@ -76,9 +74,8 @@ SCAM_RULES: Tuple[ScamRule, ...] = (
         patterns=(
             r"\b(?:scan|approve|accept)\b.{0,25}\b(?:qr|collect request|payment request)\b.{0,25}\b(?:receive|claim|refund|cashback|prize)\b",
             r"\b(?:enter upi pin|pay rs|transfer|deposit|processing fee|security deposit|registration fee)\b.{0,25}\b(?:claim|unlock|release|refund|prize|lottery|winning)\b",
+            r"(?:यूपीआई|क्यूआर कोड|पेमेंट रिक्वेस्ट|रिफंड|कॅशबॅक|कैशबैक|इनाम|बक्षीस).{0,35}(?:पिन|स्कैन|स्कॅन|पैसे मिलेंगे|पैसे मिळतील|मंजूर|स्वीकार)",
         ),
-        warning="Contains payment manipulation tricks (such as approving a collect/QR request to 'receive' money or paying an advance fee).",
-        recommendation="You never need to enter a UPI PIN or pay a fee to receive a refund, prize, or transfer.",
     ),
     ScamRule(
         tactic="fake_job_task_scam",
@@ -86,9 +83,8 @@ SCAM_RULES: Tuple[ScamRule, ...] = (
         patterns=(
             r"\b(?:part[- ]time job|work from home|telegram task|like and subscribe|review task|daily income|earn rs|per day)\b",
             r"\b(?:prepaid task|recharge task|merchant task|guaranteed salary)\b",
+            r"(?:नौकरी|नोकरी|घर बैठे|घरबसल्या|पार्ट टाइम|रोज कमाई|टास्क|प्रीपेड टास्क).{0,35}(?:कमाएं|कमवा|रुपये|जमा|डिपॉझिट)",
         ),
-        warning="Matches fake job or prepaid online task-scam recruitment patterns.",
-        recommendation="Be wary of unsolicited work-from-home offers paying for simple likes, reviews, or requiring upfront deposits.",
     ),
     ScamRule(
         tactic="investment_crypto_fraud",
@@ -96,9 +92,8 @@ SCAM_RULES: Tuple[ScamRule, ...] = (
         patterns=(
             r"\b(?:guaranteed return|100% profit|double your money|vip trading|crypto signal|insider tip|risk[- ]free return)\b",
             r"\b(?:forex|usdt|bitcoin|stock group|ipo allotment)\b.{0,30}\b(?:profit|guaranteed|join|whatsapp|telegram)\b",
+            r"(?:गुंतवणूक|निवेश|दोगुना|दुप्पट|गारंटीड रिटर्न|हमीभाव परतावा|क्रिप्टो|ट्रेडिंग ग्रुप|मुनाफा|नफा)",
         ),
-        warning="Promises unrealistic or guaranteed investment/crypto returns.",
-        recommendation="Avoid unsolicited investment groups promising guaranteed high returns.",
     ),
     ScamRule(
         tactic="urgency_threats_secrecy",
@@ -106,42 +101,44 @@ SCAM_RULES: Tuple[ScamRule, ...] = (
         patterns=(
             r"\b(?:within \d+ (?:hour|hours|min|mins|minutes)|urgent|immediately|today only|last warning|final notice)\b",
             r"\b(?:do not tell anyone|keep confidential|stay on the call|do not disconnect|secret investigation)\b",
+            r"(?:तुरंत|त्वरित|तात्काळ|अंतिम चेतावनी|शेवटची सूचना|किसी को मत बताना|कोणालाही सांगू नका|कॉल मत काटना|कॉल कट करू नका)",
+            r"\b(?:abhi karo|turant|konala sangu naka)\b",
         ),
-        warning="Applies high-pressure urgency, threats, or secrecy instructions to prevent verification.",
-        recommendation="Pause and verify independently with a trusted contact or official channel before taking any action.",
     ),
 )
-
-_ACTION_BASE = [
-    "Do not click links, call back numbers in the message, or download attached files.",
-    "Verify any claim directly through the organization's official website or app.",
-]
 
 
 def _build_fallback_ai(
     tactics: List[str],
     warning_signs: List[str],
-    risk_category_label: str,
+    risk_category_value: str,
     is_fallback: bool,
+    language: str,
 ) -> AIInterpretation:
     if not warning_signs:
         return AIInterpretation(
             mode="fallback_heuristic" if is_fallback else "simulated",
             is_fallback=is_fallback,
-            summary="No strong social-engineering patterns were detected by heuristic analysis, though caution is always advised with unsolicited messages.",
+            summary=t(language, "msg_ai_clean_summary"),
             detected_tactics=[],
-            reasoning="Automated rule checks did not match known scam scripts or suspicious link structures.",
-            disclaimer="Advisory assessment only; absence of flagged patterns does not guarantee legitimacy.",
+            reasoning=t(language, "msg_ai_clean_reasoning"),
+            disclaimer=t(language, "ai_disclaimer_no_proof"),
         )
 
     tactic_label = ", ".join(tactics) if tactics else "suspicious indicators"
+    risk_label = localize_risk_label(risk_category_value, language)
     return AIInterpretation(
         mode="fallback_heuristic" if is_fallback else "simulated",
         is_fallback=is_fallback,
-        summary=f"Message exhibits {risk_category_label.lower()} social-engineering signals involving {tactic_label}.",
+        summary=t(
+            language,
+            "msg_ai_flagged_summary",
+            risk_label=risk_label,
+            tactics=tactic_label,
+        ),
         detected_tactics=tactics,
         reasoning=" ".join(warning_signs[:3]),
-        disclaimer="Heuristic fallback assessment; verify independently through official channels.",
+        disclaimer=t(language, "ai_disclaimer_advisory"),
     )
 
 
@@ -151,6 +148,7 @@ async def analyze_message(
     db: Session,
 ) -> MessageAnalyzeResponse:
     """Analyze a text message for fraud, impersonation, and malicious URLs."""
+    lang = normalize_language(request.language)
     text = request.content
     indicators: ExtractedIndicators = extract_indicators(
         text,
@@ -171,12 +169,14 @@ async def analyze_message(
         if any(re.search(pat, lowered, re.IGNORECASE | re.DOTALL) for pat in rule.patterns):
             score += rule.weight
             detected_tactics.append(rule.tactic)
-            warning_signs.append(rule.warning)
-            suspicious_indicators.append(f"Pattern matched: {rule.tactic.replace('_', ' ')}")
-            recommendations.append(rule.recommendation)
+            warning_signs.append(t(lang, f"rule_warn_{rule.tactic}"))
+            suspicious_indicators.append(
+                t(lang, "msg_pattern_matched", tactic=rule.tactic.replace("_", " "))
+            )
+            recommendations.append(t(lang, f"rule_rec_{rule.tactic}"))
 
     # URL heuristic inspection
-    url_score, url_findings = inspect_url_heuristics(indicators.urls)
+    url_score, url_findings = inspect_url_heuristics(indicators.urls, language=lang)
     score += url_score
     for finding in url_findings:
         warning_signs.append(finding)
@@ -187,7 +187,12 @@ async def analyze_message(
         sender_domain = request.sender_email.split("@")[-1].lower()
         if sender_domain in FREE_EMAIL_DOMAINS:
             score += 22
-            msg = f"Sender claims {', '.join(indicators.impersonated_orgs)} affiliation but uses a free email provider ({sender_domain})."
+            msg = t(
+                lang,
+                "msg_sender_free_email",
+                orgs=", ".join(indicators.impersonated_orgs),
+                domain=sender_domain,
+            )
             warning_signs.append(msg)
             suspicious_indicators.append(msg)
 
@@ -201,14 +206,27 @@ async def analyze_message(
         for domain in indicators.domains:
             if not any(tok in domain for tok in org_tokens):
                 score += 12
-                msg = f"Message references {', '.join(indicators.impersonated_orgs)} while linking to unrelated domain '{domain}'."
+                msg = t(
+                    lang,
+                    "msg_org_domain_mismatch",
+                    orgs=", ".join(indicators.impersonated_orgs),
+                    domain=domain,
+                )
                 suspicious_indicators.append(msg)
                 break
 
-    if indicators.payment_ids and ("refund" in lowered or "prize" in lowered or "kyc" in lowered or "verify" in lowered):
+    if indicators.payment_ids and (
+        "refund" in lowered
+        or "prize" in lowered
+        or "kyc" in lowered
+        or "verify" in lowered
+        or "रिफंड" in text
+        or "इनाम" in text
+        or "परतावा" in text
+    ):
         score += 15
         suspicious_indicators.append(
-            f"Contains payment handle(s) ({', '.join(indicators.payment_ids[:3])}) alongside verification/refund wording."
+            t(lang, "msg_upi_with_lure", handles=", ".join(indicators.payment_ids[:3]))
         )
 
     # Optional external URL reputation check (capped at 2 URLs)
@@ -217,7 +235,7 @@ async def analyze_message(
         provider="virustotal" if vt_client.is_configured else "simulated",
         status="completed" if not indicators.urls else "unavailable",
         queried_externally=False,
-        note="No external URLs present to query." if not indicators.urls else "External URL reputation not queried.",
+        note=t(lang, "scanner_note_no_urls") if not indicators.urls else t(lang, "scanner_note_unavailable"),
     )
     confirmed_malicious = False
 
@@ -250,7 +268,12 @@ async def analyze_message(
                 confirmed_malicious = agg_malicious > 0
                 score += min(45, agg_malicious * 10 + agg_suspicious * 5)
                 confirmed_indicators.append(
-                    f"External threat intelligence flagged linked URL ({agg_malicious} malicious, {agg_suspicious} suspicious engine verdicts)."
+                    t(
+                        lang,
+                        "msg_vt_url_hit",
+                        malicious=agg_malicious,
+                        suspicious=agg_suspicious,
+                    )
                 )
             scanner_findings = ScannerFindings(
                 provider="virustotal",
@@ -264,9 +287,9 @@ async def analyze_message(
                 detections=agg_detections[:15],
                 static_findings=url_findings,
                 note=(
-                    "External URL intelligence reported malicious detections."
+                    t(lang, "scanner_note_url_detected")
                     if (agg_malicious + agg_suspicious) > 0
-                    else "Zero external URL detections do not guarantee a link is safe."
+                    else t(lang, "scanner_note_url_zero")
                 ),
             )
         else:
@@ -275,7 +298,7 @@ async def analyze_message(
                 status="unavailable",
                 queried_externally=False,
                 static_findings=url_findings,
-                note="External threat intelligence API key not configured; local URL heuristics applied.",
+                note=t(lang, "scanner_note_unavailable"),
             )
 
     risk_category, final_score, confidence = classify_risk(
@@ -299,7 +322,7 @@ async def analyze_message(
             "context_note": (request.context or "")[:300],
         }
         ai_interpretation = await gemini_client.interpret_security_signals(
-            "message", ai_context
+            "message", ai_context, language=lang
         )
 
     if ai_interpretation is None:
@@ -308,18 +331,28 @@ async def analyze_message(
             warning_signs,
             risk_category.value,
             is_fallback=gemini_client.is_configured,
+            language=lang,
         )
 
-    explanation = (
-        f"Risk assessed as {risk_category.value} ({final_score}/100). "
-        + (
-            " ".join(warning_signs[:3])
-            if warning_signs
-            else "No strong scam indicators were matched locally; still verify unfamiliar senders independently."
-        )
+    risk_label = localize_risk_label(risk_category.value, lang)
+    detail = (
+        " ".join(warning_signs[:3])
+        if warning_signs
+        else t(lang, "msg_explanation_clean_detail")
+    )
+    explanation = t(
+        lang,
+        "msg_explanation",
+        risk_label=risk_label,
+        score=final_score,
+        detail=detail,
     )
 
-    deduped_recs = list(dict.fromkeys(recommendations + _ACTION_BASE))[:6]
+    base_actions = [
+        t(lang, "msg_action_no_click"),
+        t(lang, "msg_action_verify_official"),
+    ]
+    deduped_recs = list(dict.fromkeys(recommendations + base_actions))[:6]
 
     incident_id: Optional[str] = None
     created_at = None

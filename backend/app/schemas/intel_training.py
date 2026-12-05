@@ -3,8 +3,9 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
+from app.i18n import normalize_language
 from app.schemas.common import ExtractedIndicators, RiskCategory
 
 
@@ -20,6 +21,12 @@ class CorrelateRequest(BaseModel):
     payment_ids: List[str] = Field(default_factory=list)
     impersonated_orgs: List[str] = Field(default_factory=list)
     text: Optional[str] = Field(default=None, max_length=10000)
+    language: str = "en"
+
+    @field_validator("language")
+    @classmethod
+    def _normalize_corr_lang(cls, value: str) -> str:
+        return normalize_language(value)
 
 
 class CorrelatedIncidentItem(BaseModel):
@@ -101,6 +108,12 @@ class TrainingSubmitRequest(BaseModel):
 
     scenario_id: str = Field(..., min_length=1)
     selected_option_id: str = Field(..., min_length=1)
+    language: str = "en"
+
+    @field_validator("language")
+    @classmethod
+    def _normalize_train_lang(cls, value: str) -> str:
+        return normalize_language(value)
 
 
 class TrainingSubmitResponse(BaseModel):

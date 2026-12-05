@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/networking/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utilities/formatters.dart';
@@ -117,6 +118,7 @@ class _ThreatIntelligenceScreenState extends State<ThreatIntelligenceScreen> {
           hashes: hashes,
           impersonatedOrgs: orgs,
           text: text,
+          language: context.appLanguage.code,
         ),
       );
       if (!mounted) return;
@@ -134,6 +136,7 @@ class _ThreatIntelligenceScreenState extends State<ThreatIntelligenceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final syncedHistory = widget.history
         .where((h) => h.syncedToBackend && !h.id.startsWith('local-'))
         .toList();
@@ -143,16 +146,14 @@ class _ThreatIntelligenceScreenState extends State<ThreatIntelligenceScreen> {
       padding: const EdgeInsets.all(24),
       children: <Widget>[
         SectionCard(
-          title: 'Cross-Incident Threat Correlation',
-          subtitle:
-              'Find shared phone numbers, links, domains, hashes, emails, and impersonated organizations across past incidents.',
+          title: l10n.t('threat_title'),
+          subtitle: l10n.t('threat_sub'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const InfoBanner(
+              InfoBanner(
                 icon: Icons.hub_outlined,
-                message:
-                    'Correlation surfaces shared technical indicators and evidence timelines. Shared wording or formatting never proves two incidents come from the same actor.',
+                message: l10n.t('threat_disclaimer_default'),
               ),
               const SizedBox(height: 16),
               if (syncedHistory.isNotEmpty) ...<Widget>[
@@ -160,13 +161,13 @@ class _ThreatIntelligenceScreenState extends State<ThreatIntelligenceScreen> {
                   initialValue: syncedHistory.any((h) => h.id == _selectedIncidentId)
                       ? _selectedIncidentId
                       : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Correlate From Recorded Incident (optional)',
+                  decoration: InputDecoration(
+                    labelText: l10n.t('correlate_from_incident'),
                   ),
                   items: <DropdownMenuItem<String?>>[
-                    const DropdownMenuItem<String?>(
+                    DropdownMenuItem<String?>(
                       value: null,
-                      child: Text('Manual indicator query'),
+                      child: Text(l10n.t('manual_indicator_query')),
                     ),
                     ...syncedHistory.map(
                       (item) => DropdownMenuItem<String?>(
@@ -291,7 +292,9 @@ class _ThreatIntelligenceScreenState extends State<ThreatIntelligenceScreen> {
                           )
                         : const Icon(Icons.search, size: 18),
                     label: Text(
-                      _isCorrelating ? 'Correlating...' : 'Correlate Indicators',
+                      _isCorrelating
+                          ? l10n.t('correlating')
+                          : l10n.t('correlate_btn'),
                     ),
                   ),
                 ],

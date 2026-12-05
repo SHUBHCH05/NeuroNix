@@ -67,6 +67,7 @@ class SecurityApiService {
     required PickedFileData file,
     required bool externalUploadConsent,
     bool saveToHistory = true,
+    String language = 'en',
   }) async {
     final raw = await _client.postMultipart(
       '/api/analyze/file',
@@ -77,6 +78,7 @@ class SecurityApiService {
       fields: <String, String>{
         'external_upload_consent': externalUploadConsent.toString(),
         'save_to_history': saveToHistory.toString(),
+        'language': language,
       },
     );
     return RiskAssessment.fromJson(
@@ -94,11 +96,13 @@ class SecurityApiService {
     String? context,
     bool externalConsent = false,
     bool saveToHistory = true,
+    String language = 'en',
   }) async {
     final fields = <String, String>{
       'is_saved_contact': isSavedContact.toString(),
       'external_consent': externalConsent.toString(),
       'save_to_history': saveToHistory.toString(),
+      'language': language,
       if (callerPhone != null && callerPhone.trim().isNotEmpty)
         'caller_phone': callerPhone.trim(),
       if (callerName != null && callerName.trim().isNotEmpty)
@@ -180,14 +184,16 @@ class SecurityApiService {
 
   Future<TrainingScenarioListResult> fetchTrainingScenarios({
     String? category,
+    String language = 'en',
   }) async {
     final query = <String, String>{
+      'language': language,
       if (category != null && category.trim().isNotEmpty)
         'category': category.trim(),
     };
     final raw = await _client.getJson(
       '/api/training/scenarios',
-      queryParams: query.isEmpty ? null : query,
+      queryParams: query,
     );
     return TrainingScenarioListResult.fromJson(_asMap(raw));
   }
@@ -195,12 +201,14 @@ class SecurityApiService {
   Future<TrainingSubmissionResult> submitTrainingAnswer({
     required String scenarioId,
     required String selectedOptionId,
+    String language = 'en',
   }) async {
     final raw = await _client.postJson(
       '/api/training/submit',
       <String, dynamic>{
         'scenario_id': scenarioId,
         'selected_option_id': selectedOptionId,
+        'language': language,
       },
     );
     return TrainingSubmissionResult.fromJson(_asMap(raw));

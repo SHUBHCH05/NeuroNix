@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.i18n import normalize_language
 from app.schemas.common import (
     AIInterpretation,
     ExtractedIndicators,
@@ -25,6 +26,12 @@ class MessageAnalyzeRequest(BaseModel):
     urls: List[str] = Field(default_factory=list, max_length=50)
     context: Optional[str] = Field(default=None, max_length=2000)
     save_to_history: bool = True
+    language: str = "en"
+
+    @field_validator("language")
+    @classmethod
+    def _normalize_msg_lang(cls, value: str) -> str:
+        return normalize_language(value)
 
     @field_validator("content")
     @classmethod
@@ -60,6 +67,12 @@ class FileHashCheckRequest(BaseModel):
     file_size: int = Field(..., ge=0)
     mime_type: Optional[str] = Field(default=None, max_length=128)
     save_to_history: bool = False
+    language: str = "en"
+
+    @field_validator("language")
+    @classmethod
+    def _normalize_hash_lang(cls, value: str) -> str:
+        return normalize_language(value)
 
     @field_validator("sha256")
     @classmethod

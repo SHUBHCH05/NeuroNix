@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/navigation_items.dart';
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utilities/formatters.dart';
 import '../../../core/widgets/empty_error_state.dart';
@@ -34,6 +35,7 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final highAlertCount = history
         .where(
@@ -51,12 +53,12 @@ class DashboardScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: <Widget>[
         Text(
-          'Security Overview',
+          l10n.t('dashboard_title'),
           style: theme.textTheme.headlineSmall,
         ),
         const SizedBox(height: 6),
         Text(
-          'Inspect suspicious messages, files, and links with transparent risk scoring and local-first history.',
+          l10n.t('dashboard_subtitle'),
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: 20),
@@ -65,17 +67,17 @@ class DashboardScreen extends StatelessWidget {
             final isWide = constraints.maxWidth >= 760;
             final cards = <Widget>[
               _MetricCard(
-                label: 'Total Assessments',
+                label: l10n.t('metric_total'),
                 value: '${history.length}',
                 icon: Icons.fact_check_outlined,
               ),
               _MetricCard(
-                label: 'High / Critical Alerts',
+                label: l10n.t('metric_high_critical'),
                 value: '$highAlertCount',
                 icon: Icons.gpp_bad_outlined,
               ),
               _MetricCard(
-                label: 'Suspicious Items',
+                label: l10n.t('metric_suspicious'),
                 value: '$suspiciousCount',
                 icon: Icons.warning_amber_rounded,
               ),
@@ -104,45 +106,40 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         SectionCard(
-          title: 'Quick Protection Actions',
-          subtitle: 'Choose an inspection workflow to verify suspicious content',
+          title: l10n.t('quick_actions_title'),
+          subtitle: l10n.t('quick_actions_subtitle'),
           child: Wrap(
             spacing: 12,
             runSpacing: 12,
             children: <Widget>[
               _ActionTile(
                 icon: Icons.mark_chat_unread_outlined,
-                title: 'Analyze Message',
-                description:
-                    'Check SMS, chat, or email text for fraud patterns and links.',
+                title: l10n.t('qa_message_title'),
+                description: l10n.t('qa_message_desc'),
                 onTap: () => onNavigate(AppSection.messages),
               ),
               _ActionTile(
                 icon: Icons.insert_drive_file_outlined,
-                title: 'Scan File',
-                description:
-                    'Compute SHA-256 locally and check threat intelligence before upload.',
+                title: l10n.t('qa_file_title'),
+                description: l10n.t('qa_file_desc'),
                 onTap: () => onNavigate(AppSection.files),
               ),
               _ActionTile(
                 icon: Icons.phone_in_talk_outlined,
-                title: 'Analyze Call Recording',
-                description:
-                    'Inspect uploaded call audio for impersonation and urgency tactics.',
+                title: l10n.t('qa_call_title'),
+                description: l10n.t('qa_call_desc'),
                 onTap: () => onNavigate(AppSection.calls),
               ),
               _ActionTile(
                 icon: Icons.history_outlined,
-                title: 'Review History',
-                description:
-                    'Browse past local and synced security assessments.',
+                title: l10n.t('qa_history_title'),
+                description: l10n.t('qa_history_desc'),
                 onTap: () => onNavigate(AppSection.history),
               ),
               _ActionTile(
                 icon: Icons.tune_outlined,
-                title: 'Privacy Settings',
-                description:
-                    'Manage consent defaults, retention, and service URL.',
+                title: l10n.t('qa_settings_title'),
+                description: l10n.t('qa_settings_desc'),
                 onTap: () => onNavigate(AppSection.settings),
               ),
             ],
@@ -150,12 +147,12 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         SectionCard(
-          title: 'Security Service Status',
-          subtitle: 'Endpoint: $apiBaseUrl',
+          title: l10n.t('service_status_title'),
+          subtitle: l10n.t('service_endpoint', <String, String>{'url': apiBaseUrl}),
           trailing: OutlinedButton.icon(
             onPressed: isCheckingHealth ? null : onRefreshHealth,
             icon: const Icon(Icons.refresh, size: 16),
-            label: const Text('Check Health'),
+            label: Text(l10n.t('check_health')),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,7 +169,7 @@ class DashboardScreen extends StatelessWidget {
                   ),
                   if (health.version != null)
                     Text(
-                      'Service version ${health.version}',
+                      l10n.t('service_version', <String, String>{'version': health.version!}),
                       style: theme.textTheme.bodySmall,
                     ),
                 ],
@@ -185,34 +182,33 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 14),
-              const InfoBanner(
+              InfoBanner(
                 icon: kIsWeb ? Icons.language : Icons.phone_android,
                 message: kIsWeb
-                    ? 'Running in Web mode. Message analysis, file scanning, local history, and report export are active. Device-level Android file-opening and folder monitoring are available on Android builds only.'
-                    : 'Running on mobile/desktop. Assessments rely on security indicators and never claim absolute safety.',
+                    ? l10n.t('web_mode_notice')
+                    : l10n.t('device_mode_notice'),
               ),
             ],
           ),
         ),
         const SizedBox(height: 20),
         SectionCard(
-          title: 'Recent Assessments',
-          subtitle: 'Latest local and synced incident records',
+          title: l10n.t('recent_assessments'),
+          subtitle: l10n.t('recent_assessments_sub'),
           trailing: history.isNotEmpty
               ? TextButton(
                   onPressed: () => onNavigate(AppSection.history),
-                  child: const Text('View All'),
+                  child: Text(l10n.t('view_all')),
                 )
               : null,
           child: recentItems.isEmpty
               ? EmptyStateView(
                   icon: Icons.shield_outlined,
-                  title: 'No assessments recorded yet',
-                  message:
-                      'Analyze a suspicious message or scan a file to build your local security timeline.',
+                  title: l10n.t('no_assessments_title'),
+                  message: l10n.t('no_assessments_msg'),
                   action: FilledButton(
                     onPressed: () => onNavigate(AppSection.messages),
-                    child: const Text('Analyze First Message'),
+                    child: Text(l10n.t('analyze_first_msg')),
                   ),
                 )
               : Column(

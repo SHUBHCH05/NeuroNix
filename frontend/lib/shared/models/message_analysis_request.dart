@@ -9,6 +9,7 @@ class MessageAnalysisRequest {
     this.urls = const <String>[],
     this.context,
     this.saveToHistory = true,
+    this.language = 'en',
   });
 
   final String content;
@@ -19,6 +20,7 @@ class MessageAnalysisRequest {
   final List<String> urls;
   final String? context;
   final bool saveToHistory;
+  final String language;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
@@ -30,6 +32,7 @@ class MessageAnalysisRequest {
       if (urls.isNotEmpty) 'urls': urls,
       if (_nonEmpty(context)) 'context': context!.trim(),
       'save_to_history': saveToHistory,
+      'language': language,
     };
   }
 

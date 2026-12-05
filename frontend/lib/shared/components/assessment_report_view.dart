@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/locale_scope.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utilities/formatters.dart';
 import '../../core/widgets/risk_badge.dart';
@@ -21,6 +22,7 @@ class AssessmentReportView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final palette = AppColors.paletteFor(assessment.riskCategory);
     final showInconclusive =
@@ -30,14 +32,16 @@ class AssessmentReportView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         SectionCard(
-          title: assessment.title ?? 'Security Assessment Report',
-          subtitle:
-              'Assessed ${Formatters.formatTimestamp(assessment.createdAt)} · Confidence: ${assessment.confidence}',
+          title: assessment.title ?? l10n.t('report_default_title'),
+          subtitle: l10n.t('report_assessed_meta', <String, String>{
+            'time': Formatters.formatTimestamp(assessment.createdAt),
+            'confidence': assessment.confidence,
+          }),
           trailing: onDownloadReport != null
               ? OutlinedButton.icon(
                   onPressed: onDownloadReport,
                   icon: const Icon(Icons.download_outlined, size: 17),
-                  label: const Text('Export Report'),
+                  label: Text(l10n.t('export_report')),
                 )
               : null,
           child: Column(
@@ -92,16 +96,19 @@ class AssessmentReportView extends StatelessWidget {
                     ? Icons.help_outline
                     : Icons.verified_outlined,
                 message: showInconclusive
-                    ? AppConstants.inconclusiveDisclaimer
-                    : AppConstants.zeroDetectionDisclaimer,
+                    ? l10n.t('inconclusive_disclaimer')
+                    : l10n.t('zero_detection_disclaimer'),
               ),
               const SizedBox(height: 16),
-              Text('Threat Explanation', style: theme.textTheme.titleSmall),
+              Text(l10n.t('threat_explanation'), style: theme.textTheme.titleSmall),
               const SizedBox(height: 6),
               Text(assessment.explanation, style: theme.textTheme.bodyMedium),
               if (assessment.aiInterpretation.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 14),
-                Text('AI Security Analysis', style: theme.textTheme.titleSmall),
+                Text(
+                  l10n.t('ai_security_analysis'),
+                  style: theme.textTheme.titleSmall,
+                ),
                 const SizedBox(height: 6),
                 Text(
                   assessment.aiInterpretation,
@@ -116,12 +123,15 @@ class AssessmentReportView extends StatelessWidget {
           builder: (context, constraints) {
             final twoColumns = constraints.maxWidth >= 720;
             final confirmedCard = SectionCard(
-              title: 'Confirmed Findings',
-              subtitle: 'Verified static or threat intelligence detections',
+              title: l10n.t('confirmed_findings'),
+              subtitle: l10n.t('confirmed_findings_sub'),
               child: assessment.confirmedIndicators.isEmpty
-                  ? const Text(
-                      'No confirmed threat intelligence detections were reported.',
-                      style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  ? Text(
+                      l10n.t('no_confirmed'),
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 13,
+                      ),
                     )
                   : _BulletList(
                       items: assessment.confirmedIndicators,
@@ -130,13 +140,16 @@ class AssessmentReportView extends StatelessWidget {
                     ),
             );
             final suspiciousCard = SectionCard(
-              title: 'Suspicious Signals',
-              subtitle: 'Heuristic or behavioral risk indicators',
+              title: l10n.t('suspicious_signals'),
+              subtitle: l10n.t('suspicious_signals_sub'),
               child: assessment.suspiciousIndicators.isEmpty &&
                       assessment.warningSigns.isEmpty
-                  ? const Text(
-                      'No suspicious behavioral indicators detected.',
-                      style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  ? Text(
+                      l10n.t('no_suspicious'),
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 13,
+                      ),
                     )
                   : _BulletList(
                       items: <String>{
@@ -172,8 +185,8 @@ class AssessmentReportView extends StatelessWidget {
         if (assessment.extractedIndicators.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
           SectionCard(
-            title: 'Extracted Indicators',
-            subtitle: 'Phones, links, domains, and identifiers found in input',
+            title: l10n.t('extracted_indicators'),
+            subtitle: l10n.t('extracted_indicators_sub'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: assessment.extractedIndicators.entries.map((entry) {
@@ -203,8 +216,8 @@ class AssessmentReportView extends StatelessWidget {
             assessment.fileMetadata.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
           SectionCard(
-            title: 'File Threat Intelligence & Inspection',
-            subtitle: 'Metadata and threat intelligence summary',
+            title: l10n.t('file_intel_inspection'),
+            subtitle: l10n.t('file_intel_inspection_sub'),
             child: _KeyValueSummary(
               entries: <String, dynamic>{
                 ...assessment.fileMetadata,
@@ -216,7 +229,7 @@ class AssessmentReportView extends StatelessWidget {
         if (assessment.recommendedActions.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
           SectionCard(
-            title: 'Recommended Next Steps',
+            title: l10n.t('recommended_next_steps'),
             child: _BulletList(
               items: assessment.recommendedActions,
               icon: Icons.check_circle_outline,

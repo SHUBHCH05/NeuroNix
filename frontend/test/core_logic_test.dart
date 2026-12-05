@@ -4,6 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neuronix/core/config/app_config.dart';
 import 'package:neuronix/core/constants/app_constants.dart';
+import 'package:neuronix/core/localization/app_language.dart';
+import 'package:neuronix/core/localization/app_strings.dart';
+import 'package:neuronix/core/localization/strings_en.dart';
+import 'package:neuronix/core/localization/strings_hi.dart';
+import 'package:neuronix/core/localization/strings_mr.dart';
 import 'package:neuronix/core/networking/api_client.dart';
 import 'package:neuronix/core/networking/http_transport.dart';
 import 'package:neuronix/core/utilities/formatters.dart';
@@ -338,5 +343,37 @@ void main() {
       customSettings.toJson()['api_base_url'],
       'https://api.neuronix.example',
     );
+  });
+
+  test('Multilingual localization tables are complete and clean for EN/HI/MR', () {
+    expect(AppLanguage.fromCode('hi-IN'), AppLanguage.hi);
+    expect(AppLanguage.fromCode('mr-IN'), AppLanguage.mr);
+    expect(AppLanguage.fromCode('fr'), AppLanguage.en);
+
+    expect(RiskCategory.highRisk.localizedLabel(AppLanguage.hi), 'उच्च जोखिम');
+    expect(RiskCategory.highRisk.localizedLabel(AppLanguage.mr), 'जास्त धोका');
+
+    for (final key in enStrings.keys) {
+      expect(hiStrings.containsKey(key), true, reason: 'Missing HI key: $key');
+      expect(mrStrings.containsKey(key), true, reason: 'Missing MR key: $key');
+    }
+
+    for (final lang in AppLanguage.values) {
+      final table = AppStrings.tableFor(lang);
+      for (final val in table.values) {
+        final lower = val.toLowerCase();
+        expect(lower.contains('gemini'), false);
+        expect(lower.contains('virustotal'), false);
+        expect(lower.contains('fastapi'), false);
+        expect(lower.contains('sqlite'), false);
+        expect(lower.contains('100% safe'), false);
+      }
+    }
+
+    final settings = AppSettings.fromJson(<String, dynamic>{
+      'preferred_language': 'mr',
+    });
+    expect(settings.preferredLanguage, AppLanguage.mr);
+    expect(settings.toBackendJson()['preferred_language'], 'mr');
   });
 }

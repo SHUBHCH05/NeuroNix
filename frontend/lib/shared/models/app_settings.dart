@@ -1,9 +1,11 @@
 import '../../core/config/app_config.dart';
+import '../../core/localization/app_language.dart';
 
-/// User privacy, retention, consent, and backend sync preferences.
+/// User privacy, retention, consent, language, and backend sync preferences.
 class AppSettings {
   const AppSettings({
     String? apiBaseUrl,
+    this.preferredLanguage = AppLanguage.en,
     this.syncHistoryToBackend = true,
     this.saveHistoryByDefault = true,
     this.allowExternalFileUploadWithConsent = true,
@@ -44,6 +46,9 @@ class AppSettings {
 
     return AppSettings(
       apiBaseUrl: resolvedCustomUrl,
+      preferredLanguage: json['preferred_language'] != null
+          ? AppLanguage.fromCode(json['preferred_language'].toString())
+          : fallback.preferredLanguage,
       syncHistoryToBackend: json['sync_history_to_backend'] is bool
           ? json['sync_history_to_backend'] as bool
           : fallback.syncHistoryToBackend,
@@ -75,6 +80,7 @@ class AppSettings {
   }
 
   final String? _customApiBaseUrl;
+  final AppLanguage preferredLanguage;
   final bool syncHistoryToBackend;
   final bool saveHistoryByDefault;
   final bool allowExternalFileUploadWithConsent;
@@ -94,6 +100,7 @@ class AppSettings {
   AppSettings copyWith({
     String? apiBaseUrl,
     bool clearCustomApiBaseUrl = false,
+    AppLanguage? preferredLanguage,
     bool? syncHistoryToBackend,
     bool? saveHistoryByDefault,
     bool? allowExternalFileUploadWithConsent,
@@ -115,6 +122,7 @@ class AppSettings {
 
     return AppSettings(
       apiBaseUrl: nextCustomUrl,
+      preferredLanguage: preferredLanguage ?? this.preferredLanguage,
       syncHistoryToBackend: syncHistoryToBackend ?? this.syncHistoryToBackend,
       saveHistoryByDefault: saveHistoryByDefault ?? this.saveHistoryByDefault,
       allowExternalFileUploadWithConsent: allowExternalFileUploadWithConsent ??
@@ -152,6 +160,7 @@ class AppSettings {
       'history_retention_days': retentionDays,
       'redact_sensitive_previews': redactSensitivePreviews,
       'preferred_call_monitor_mode': preferredCallMonitorMode,
+      'preferred_language': preferredLanguage.code,
     };
   }
 }

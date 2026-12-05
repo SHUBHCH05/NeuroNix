@@ -27,6 +27,7 @@ class FileHashCheckRequest {
     required this.fileSize,
     required this.mimeType,
     this.saveToHistory = false,
+    this.language = 'en',
   });
 
   final String sha256;
@@ -34,6 +35,7 @@ class FileHashCheckRequest {
   final int fileSize;
   final String mimeType;
   final bool saveToHistory;
+  final String language;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
@@ -42,6 +44,7 @@ class FileHashCheckRequest {
       'file_size': fileSize,
       'mime_type': mimeType,
       'save_to_history': saveToHistory,
+      'language': language,
     };
   }
 }

@@ -4,7 +4,9 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.i18n import normalize_language
 
 from app.schemas.common import (
     AIInterpretation,
@@ -77,6 +79,12 @@ class UserSettingsPayload(BaseModel):
     history_retention_days: int = Field(default=30, ge=1, le=365)
     redact_sensitive_previews: bool = True
     preferred_call_monitor_mode: CallMonitorMode = CallMonitorMode.UNSAVED_ONLY
+    preferred_language: str = "en"
+
+    @field_validator("preferred_language")
+    @classmethod
+    def _normalize_pref_lang(cls, value: str) -> str:
+        return normalize_language(value)
 
 
 class UserSettingsResponse(UserSettingsPayload):

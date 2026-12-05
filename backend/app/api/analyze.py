@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.database.session import get_db
+from app.i18n import normalize_language
 from app.schemas.analyze import (
     FileAnalyzeResponse,
     FileHashCheckRequest,
@@ -65,6 +66,7 @@ async def analyze_file_endpoint(
     file: UploadFile = File(...),
     external_upload_consent: bool = Form(default=False),
     save_to_history: bool = Form(default=True),
+    language: str = Form(default="en"),
     settings: Settings = Depends(get_settings),
     db: Session = Depends(get_db),
 ) -> FileAnalyzeResponse:
@@ -107,6 +109,7 @@ async def analyze_file_endpoint(
         content_type=file.content_type,
         external_upload_consent=external_upload_consent,
         save_to_history=save_to_history,
+        language=normalize_language(language),
         settings=settings,
         db=db,
     )
@@ -121,6 +124,7 @@ async def analyze_call_endpoint(
     context: Optional[str] = Form(default=None),
     external_consent: bool = Form(default=False),
     save_to_history: bool = Form(default=True),
+    language: str = Form(default="en"),
     settings: Settings = Depends(get_settings),
     db: Session = Depends(get_db),
 ) -> CallAnalyzeResponse:
@@ -167,6 +171,7 @@ async def analyze_call_endpoint(
             context=context,
             external_consent=external_consent,
             save_to_history=save_to_history,
+            language=normalize_language(language),
             settings=settings,
             db=db,
         )

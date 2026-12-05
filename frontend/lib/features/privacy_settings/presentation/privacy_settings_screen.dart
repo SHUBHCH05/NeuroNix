@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/localization/app_language.dart';
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../shared/models/app_settings.dart';
@@ -84,20 +86,20 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return ListView(
       padding: const EdgeInsets.all(24),
       children: <Widget>[
         SectionCard(
-          title: 'Service Connection',
-          subtitle:
-              'Configure the NeuroNix security service endpoint used for assessments and sync.',
+          title: l10n.t('settings_conn_title'),
+          subtitle: l10n.t('settings_conn_sub'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               TextField(
                 controller: _urlCtrl,
                 decoration: InputDecoration(
-                  labelText: 'Security Service Base URL',
+                  labelText: l10n.t('settings_url_label'),
                   hintText: AppConfig.defaultApiBaseUrl,
                 ),
               ),
@@ -109,7 +111,11 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                   OutlinedButton.icon(
                     onPressed: _isTesting ? null : _test,
                     icon: const Icon(Icons.network_check, size: 17),
-                    label: Text(_isTesting ? 'Checking...' : 'Test Connection'),
+                    label: Text(
+                      _isTesting
+                          ? l10n.t('status_checking')
+                          : l10n.t('test_connection'),
+                    ),
                   ),
                   OutlinedButton(
                     onPressed: () {
@@ -119,7 +125,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                         _connectionMessage = null;
                       });
                     },
-                    child: const Text('Reset to Default'),
+                    child: Text(l10n.t('reset_default')),
                   ),
                 ],
               ),
@@ -132,12 +138,33 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
         ),
         const SizedBox(height: 16),
         SectionCard(
-          title: 'Consent, Retention & Monitoring Preferences',
-          subtitle:
-              'Control local-first defaults, external scan consent, and call monitoring preferences.',
+          title: l10n.t('settings_pref_title'),
+          subtitle: l10n.t('settings_pref_sub'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
+              DropdownButtonFormField<AppLanguage>(
+                initialValue: _draft.preferredLanguage,
+                decoration: InputDecoration(
+                  labelText: l10n.t('settings_lang_label'),
+                ),
+                items: AppLanguage.values
+                    .map(
+                      (lang) => DropdownMenuItem<AppLanguage>(
+                        value: lang,
+                        child: Text(lang.nativeName),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (lang) {
+                  if (lang != null) {
+                    setState(
+                      () => _draft = _draft.copyWith(preferredLanguage: lang),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 value: _draft.syncHistoryToBackend,

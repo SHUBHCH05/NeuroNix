@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/networking/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utilities/formatters.dart';
@@ -175,9 +176,12 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
     final file = _selectedFile;
     if (file == null) return;
 
+    final l10n = context.l10n;
+    final langCode = context.appLanguage.code;
+
     setState(() {
       _isProcessing = true;
-      _statusStep = 'Checking SHA-256 fingerprint against File Threat Intelligence...';
+      _statusStep = l10n.t('step_hash_check');
       _errorMessage = null;
     });
 
@@ -188,6 +192,7 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
           filename: file.filename,
           fileSize: file.sizeBytes,
           mimeType: file.mimeType,
+          language: langCode,
         ),
       );
 
@@ -230,14 +235,15 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
       final externalConsent = choice == _ConsentChoice.uploadWithConsent;
       setState(() {
         _statusStep = externalConsent
-            ? 'Uploading file for static inspection and File Threat Intelligence...'
-            : 'Running local static file inspection without external upload...';
+            ? l10n.t('step_upload_scan')
+            : l10n.t('step_local_scan');
       });
 
       final assessment = await widget.apiService.analyzeFile(
         file: file,
         externalUploadConsent: externalConsent,
         saveToHistory: _saveToHistory,
+        language: langCode,
       );
       await widget.onAssessmentRecorded(
         assessment,
@@ -315,13 +321,14 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
     required PickedFileData file,
     String? reason,
   }) {
+    final l10n = context.l10n;
     final allowExternal = widget.allowExternalUploadWithConsent;
     return showDialog<_ConsentChoice>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) {
         return AlertDialog(
-          title: const Text('External Threat Scan Consent'),
+          title: Text(l10n.t('consent_file_title')),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: Column(
@@ -331,7 +338,7 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
                 Text(
                   reason?.trim().isNotEmpty == true
                       ? Formatters.sanitizeDisplayLabel(reason!)
-                      : 'This file fingerprint was not found in known threat intelligence records.',
+                      : l10n.t('consent_file_unknown'),
                   style: const TextStyle(
                     fontSize: 13.5,
                     color: AppColors.textSecondary,
@@ -376,8 +383,8 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
                 const SizedBox(height: 12),
                 Text(
                   allowExternal
-                      ? 'Choose whether to upload the file for external File Threat Intelligence scanning, or restrict analysis to local static inspection only.'
-                      : 'External file uploads are disabled in Privacy Settings. You can still run local static inspection without external upload.',
+                      ? l10n.t('consent_file_allow')
+                      : l10n.t('consent_file_disabled'),
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.textSecondary,
@@ -389,18 +396,18 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(_ConsentChoice.cancel),
-              child: const Text('Cancel'),
+              child: Text(l10n.t('cancel')),
             ),
             OutlinedButton(
               onPressed: () =>
                   Navigator.of(ctx).pop(_ConsentChoice.localInspectionOnly),
-              child: const Text('Static Inspection Only'),
+              child: Text(l10n.t('static_only_btn')),
             ),
             if (allowExternal)
               FilledButton(
                 onPressed: () =>
                     Navigator.of(ctx).pop(_ConsentChoice.uploadWithConsent),
-                child: const Text('Consent & Scan File'),
+                child: Text(l10n.t('consent_scan_btn')),
               ),
           ],
         );
@@ -431,14 +438,14 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final file = _selectedFile;
     return ListView(
       padding: const EdgeInsets.all(24),
       children: <Widget>[
         SectionCard(
-          title: 'Privacy-First File Scanner',
-          subtitle:
-              'Supported formats: PDF, APK, ZIP, DOC/DOCX, XLS/XLSX, PNG, JPG, WEBP (up to 25 MB). Files are hashed locally before any upload.',
+          title: l10n.t('file_card_title'),
+          subtitle: l10n.t('file_card_sub'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -457,29 +464,29 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
                       color: AppColors.borderStrong,
                     ),
                   ),
-                  child: const Column(
+                  child: Column(
                     children: <Widget>[
-                      Icon(
+                      const Icon(
                         Icons.upload_file_outlined,
                         size: 32,
                         color: AppColors.accentBlue,
                       ),
-                      SizedBox(height: 10),
+                      const SizedBox(height: 10),
                       Text(
                         kIsWeb
-                            ? 'Click to select a file or drag and drop anywhere here'
-                            : 'Tap to choose a document, archive, image, or APK',
+                            ? l10n.t('file_pick_web')
+                            : l10n.t('file_pick_device'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Text(
-                        'SHA-256 fingerprint is computed locally first. Unknown files ask for explicit consent before external scanning.',
+                        l10n.t('file_pick_sub'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12.5,
                           color: AppColors.textMuted,
                         ),
@@ -546,9 +553,12 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
                 onChanged: _isProcessing
                     ? null
                     : (v) => setState(() => _saveToHistory = v),
-                title: const Text(
-                  'Save file scan to Security History',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                title: Text(
+                  l10n.t('save_file_history'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -570,7 +580,9 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
                           )
                         : const Icon(Icons.radar_outlined, size: 18),
                     label: Text(
-                      _isProcessing ? 'Scanning File...' : 'Check Hash & Scan',
+                      _isProcessing
+                          ? l10n.t('scanning_file')
+                          : l10n.t('check_hash_scan'),
                     ),
                   ),
                   if (_selectedFile != null && !_isProcessing)
@@ -581,7 +593,7 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
                         _assessment = null;
                         _errorMessage = null;
                       }),
-                      child: const Text('Clear Selection'),
+                      child: Text(l10n.t('clear_selection')),
                     ),
                   if (_activeAndroidUri != null &&
                       _selectedFile != null &&
@@ -592,7 +604,7 @@ class _FileScannerScreenState extends State<FileScannerScreen> {
                         assessment: _assessment!,
                       ),
                       icon: const Icon(Icons.open_in_new, size: 17),
-                      label: const Text('Open With App'),
+                      label: Text(l10n.t('open_with_app')),
                     ),
                 ],
               ),

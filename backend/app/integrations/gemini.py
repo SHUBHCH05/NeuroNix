@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 import httpx
 
 from app.config import Settings
+from app.i18n import LANGUAGE_DISPLAY_NAMES, normalize_language, t
 from app.schemas.common import AIInterpretation
 from app.security.logging import get_logger
 
@@ -42,11 +43,14 @@ class GeminiClient:
         self,
         analysis_kind: str,
         summary_context: Dict[str, Any],
+        language: str = "en",
     ) -> Optional[AIInterpretation]:
         """Request structured advisory interpretation from Gemini, or return None on failure."""
         if not self.is_configured:
             return None
 
+        norm_lang = normalize_language(language)
+        lang_name = LANGUAGE_DISPLAY_NAMES.get(norm_lang, "English")
         endpoint = f"{GEMINI_API_BASE}/{self.model}:generateContent"
         system_instruction = (
             "You are a defensive cybersecurity analyst. Given structured fraud/malware "
@@ -54,6 +58,8 @@ class GeminiClient:
             "'summary' (concise 1-2 sentence assessment), "
             "'detected_tactics' (array of short tactic strings), and "
             "'reasoning' (concise explanation grounded strictly in the provided signals). "
+            f"Write 'summary' and 'reasoning' in {lang_name}. "
+            "Never mention Gemini, VirusTotal, FastAPI, or SQLite. "
             "Never claim zero detections prove safety. Never invent facts not in the signals."
         )
         user_prompt = (
@@ -110,7 +116,7 @@ class GeminiClient:
                 summary=str(parsed.get("summary", ""))[:600],
                 detected_tactics=tactics,
                 reasoning=str(parsed.get("reasoning", ""))[:1200],
-                disclaimer="AI interpretation is advisory and separate from confirmed scanner or static findings.",
+                disclaimer=t(norm_lang, "ai_disclaimer_advisory"),
             )
         except Exception as exc:
             logger.warning(
@@ -123,23 +129,28 @@ class GeminiClient:
         self,
         audio_bytes: bytes,
         mime_type: str,
+        language: str = "en",
     ) -> GeminiAudioResult:
         """Transcribe call audio using Gemini multimodal API without ever fabricating text."""
+        norm_lang = normalize_language(language)
         if not self.is_configured:
             return GeminiAudioResult(
                 success=False,
-                error="External speech transcription service is not configured.",
+                error=t(norm_lang, "call_transcription_unavailable"),
             )
 
+        lang_name = LANGUAGE_DISPLAY_NAMES.get(norm_lang, "English")
         endpoint = f"{GEMINI_API_BASE}/{self.model}:generateContent"
         encoded_audio = base64.b64encode(audio_bytes).decode("ascii")
         prompt = (
             "Transcribe the spoken audio verbatim into plain text and summarize any "
             "fraud or social-engineering tactics if present. Return ONLY valid JSON with keys: "
-            "'transcript' (exact verbatim transcript string, empty string if silence/inaudible), "
+            "'transcript' (exact verbatim transcript string in the spoken language, empty string if silence/inaudible), "
             "'summary' (concise 1-2 sentence assessment), "
             "'detected_tactics' (array of short tactic strings), and "
-            "'reasoning' (concise explanation). Never claim voice proves caller identity."
+            "'reasoning' (concise explanation). "
+            f"Write 'summary' and 'reasoning' in {lang_name}. "
+            "Never claim voice proves caller identity, and never mention Gemini, VirusTotal, FastAPI, or SQLite."
         )
         payload = {
             "contents": [
@@ -208,9 +219,9 @@ class GeminiClient:
                 mode="gemini",
                 is_fallback=False,
                 summary=str(parsed.get("summary", ""))[:600],
-                detected_tactics=[str(t) for t in tactics[:10]],
+                detected_tactics=[str(t_item) for t_item in tactics[:10]],
                 reasoning=str(parsed.get("reasoning", ""))[:1200],
-                disclaimer="AI transcript and assessment are advisory; voice never proves identity.",
+                disclaimer=t(norm_lang, "voice_identity_disclaimer"),
             )
             return GeminiAudioResult(
                 success=True,

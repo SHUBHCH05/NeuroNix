@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/networking/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utilities/formatters.dart';
@@ -146,6 +147,7 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
         context: _contextCtrl.text,
         externalConsent: externalConsent,
         saveToHistory: _saveToHistory,
+        language: context.appLanguage.code,
       );
       await widget.onAssessmentRecorded(
         res.assessment,
@@ -168,11 +170,12 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
   }
 
   Future<_CallConsentChoice?> _showAudioConsentDialog(PickedFileData audio) {
+    final l10n = context.l10n;
     return showDialog<_CallConsentChoice>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Audio Transcription & Analysis Consent'),
+        title: Text(l10n.t('call_consent_title')),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
           child: Column(
@@ -180,7 +183,7 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'To transcribe and analyze "${audio.filename}" for impersonation, urgency, or credential requests, the audio must be processed by AI Security Analysis.',
+                l10n.t('call_consent_body', <String, String>{'name': audio.filename}),
                 style: const TextStyle(
                   fontSize: 13.5,
                   color: AppColors.textSecondary,
@@ -188,9 +191,9 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'You can also choose metadata & context inspection only without uploading audio for transcription.',
-                style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+              Text(
+                l10n.t('call_consent_sub'),
+                style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
               ),
             ],
           ),
@@ -198,17 +201,17 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(_CallConsentChoice.cancel),
-            child: const Text('Cancel'),
+            child: Text(l10n.t('cancel')),
           ),
           OutlinedButton(
             onPressed: () =>
                 Navigator.of(ctx).pop(_CallConsentChoice.metadataOnly),
-            child: const Text('Metadata Only'),
+            child: Text(l10n.t('metadata_only_btn')),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.of(ctx).pop(_CallConsentChoice.analyzeWithConsent),
-            child: const Text('Consent & Analyze Audio'),
+            child: Text(l10n.t('consent_audio_btn')),
           ),
         ],
       ),
@@ -258,6 +261,7 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final audio = _selectedAudio;
     final result = _result;
 
@@ -265,16 +269,14 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
       padding: const EdgeInsets.all(24),
       children: <Widget>[
         SectionCard(
-          title: 'Call Recording Analysis',
-          subtitle:
-              'Upload an existing call recording (MP3, WAV, M4A, AAC) to inspect metadata, transcription, and social-engineering tactics.',
+          title: l10n.t('call_card_title'),
+          subtitle: l10n.t('call_card_sub'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const InfoBanner(
+              InfoBanner(
                 icon: Icons.mic_none_outlined,
-                message:
-                    'NeuroNix never records phone calls directly. Voice alone cannot verify caller identity—always confirm financial or urgent requests through an official number.',
+                message: l10n.t('call_never_records'),
               ),
               const SizedBox(height: 16),
               InkWell(
@@ -301,7 +303,7 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
                       Text(
                         audio != null
                             ? '${audio.filename} (${Formatters.formatBytes(audio.sizeBytes)})'
-                            : 'Select an audio recording (.mp3, .wav, .m4a, .aac)',
+                            : l10n.t('call_pick_hint'),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
@@ -318,16 +320,15 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
                   final wide = constraints.maxWidth >= 680;
                   final phoneField = TextField(
                     controller: _callerPhoneCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Caller Phone Number (optional)',
-                      hintText: 'e.g. +1-555-0142',
+                    decoration: InputDecoration(
+                      labelText: l10n.t('caller_phone'),
+                      hintText: l10n.t('sender_phone_hint'),
                     ),
                   );
                   final nameField = TextField(
                     controller: _callerNameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Claimed Caller / Organization',
-                      hintText: 'e.g. Fraud Department, Tax Office',
+                    decoration: InputDecoration(
+                      labelText: l10n.t('caller_name'),
                     ),
                   );
                   if (wide) {
@@ -351,10 +352,9 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
               const SizedBox(height: 14),
               TextField(
                 controller: _contextCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Call Context (optional)',
-                  hintText:
-                      'e.g. Caller asked to install a remote support app or share an OTP',
+                decoration: InputDecoration(
+                  labelText: l10n.t('call_context'),
+                  hintText: l10n.t('call_context_hint'),
                 ),
               ),
               const SizedBox(height: 10),
@@ -364,9 +364,12 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
                 onChanged: _isAnalyzing
                     ? null
                     : (v) => setState(() => _isSavedContact = v),
-                title: const Text(
-                  'Caller is in saved contacts',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                title: Text(
+                  l10n.t('caller_saved_contact'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               SwitchListTile.adaptive(
@@ -375,9 +378,12 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
                 onChanged: _isAnalyzing
                     ? null
                     : (v) => setState(() => _saveToHistory = v),
-                title: const Text(
-                  'Save call assessment to Security History',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                title: Text(
+                  l10n.t('save_call_history'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -398,7 +404,9 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
                           )
                         : const Icon(Icons.graphic_eq_outlined, size: 18),
                     label: Text(
-                      _isAnalyzing ? 'Analyzing Call Audio...' : 'Analyze Recording',
+                      _isAnalyzing
+                          ? l10n.t('analyzing_call')
+                          : l10n.t('analyze_recording'),
                     ),
                   ),
                   if (audio != null && !_isAnalyzing)
@@ -408,7 +416,7 @@ class _CallProtectionScreenState extends State<CallProtectionScreen> {
                         _result = null;
                         _errorMessage = null;
                       }),
-                      child: const Text('Clear'),
+                      child: Text(l10n.t('clear')),
                     ),
                 ],
               ),

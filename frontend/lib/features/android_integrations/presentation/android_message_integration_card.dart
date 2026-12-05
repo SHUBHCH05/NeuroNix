@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/status_banner.dart';
 
@@ -18,31 +19,30 @@ class _AndroidMessageIntegrationCardState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return SectionCard(
-      title: 'Android Message Integration',
-      subtitle:
-          'Share suspicious text directly to NeuroNix from any messaging app.',
+      title: l10n.t('android_msg_title'),
+      subtitle: l10n.t('android_msg_sub'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const InfoBanner(
+          InfoBanner(
             isWarning: true,
             icon: Icons.policy_outlined,
-            message:
-                'Android & store permission notice: NeuroNix never reads private messaging databases (such as encrypted chat apps) and does not request restricted background SMS inbox access. Use the system Share menu to send suspicious messages for analysis.',
+            message: l10n.t('android_msg_notice'),
           ),
           const SizedBox(height: 10),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _acceptSharedText,
             onChanged: (v) => setState(() => _acceptSharedText = v),
-            title: const Text(
-              'Accept Android Share-to-NeuroNix text intents',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            title: Text(
+              l10n.t('accept_share_intents'),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
             ),
-            subtitle: const Text(
-              'Pre-fills this form when you share a message from another app.',
-              style: TextStyle(fontSize: 12.5),
+            subtitle: Text(
+              l10n.t('accept_share_intents_sub'),
+              style: const TextStyle(fontSize: 12.5),
             ),
           ),
         ],

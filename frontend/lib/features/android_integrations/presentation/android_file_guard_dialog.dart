@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utilities/formatters.dart';
 import '../../../core/widgets/risk_badge.dart';
@@ -40,12 +41,13 @@ class _AndroidFileGuardDialogState extends State<AndroidFileGuardDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final category = widget.assessment.riskCategory;
     final highDanger = category == RiskCategory.highRisk ||
         category == RiskCategory.criticalRisk;
 
     return AlertDialog(
-      title: const Text('Pre-Open Security Assessment'),
+      title: Text(l10n.t('android_guard_title')),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
         child: SingleChildScrollView(
@@ -119,14 +121,14 @@ class _AndroidFileGuardDialogState extends State<AndroidFileGuardDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Keep Closed'),
+          child: Text(l10n.t('keep_closed')),
         ),
         FilledButton.icon(
           onPressed: (!_requiresExtraConfirm || _confirmedRisk)
               ? () => Navigator.of(context).pop(true)
               : null,
           icon: const Icon(Icons.open_in_new, size: 17),
-          label: const Text('Choose App to Open'),
+          label: Text(l10n.t('choose_app_open')),
         ),
       ],
     );

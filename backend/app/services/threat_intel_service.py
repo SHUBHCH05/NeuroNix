@@ -5,6 +5,7 @@ from typing import Dict, List, Set
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.i18n import normalize_language, t
 from app.models.incident import Incident
 from app.schemas.common import ExtractedIndicators, RiskCategory
 from app.schemas.intel_training import (
@@ -65,6 +66,7 @@ def correlate_threat_indicators(
     request: CorrelateRequest,
 ) -> CorrelateResponse:
     """Correlate observable indicators across stored incidents without claiming actor attribution."""
+    lang = normalize_language(request.language)
     phones: Set[str] = {
         norm for p in request.phone_numbers if (norm := normalize_phone(p))
     }
@@ -170,25 +172,25 @@ def correlate_threat_indicators(
         evidence: List[str] = []
         matched_flat: List[str] = []
         if shared_hashes:
-            evidence.append(f"Exact file SHA-256 hash match: {', '.join(shared_hashes[:2])}")
+            evidence.append(t(lang, "corr_ev_hash", items=", ".join(shared_hashes[:2])))
             matched_flat.extend(shared_hashes)
         if shared_urls:
-            evidence.append(f"Shared URL(s): {', '.join(shared_urls[:3])}")
+            evidence.append(t(lang, "corr_ev_url", items=", ".join(shared_urls[:3])))
             matched_flat.extend(shared_urls)
         if shared_phones:
-            evidence.append(f"Shared phone number(s): {', '.join(shared_phones[:3])}")
+            evidence.append(t(lang, "corr_ev_phone", items=", ".join(shared_phones[:3])))
             matched_flat.extend(shared_phones)
         if shared_emails:
-            evidence.append(f"Shared email address(es): {', '.join(shared_emails[:3])}")
+            evidence.append(t(lang, "corr_ev_email", items=", ".join(shared_emails[:3])))
             matched_flat.extend(shared_emails)
         if shared_payments:
-            evidence.append(f"Shared payment ID(s): {', '.join(shared_payments[:3])}")
+            evidence.append(t(lang, "corr_ev_payment", items=", ".join(shared_payments[:3])))
             matched_flat.extend(shared_payments)
         if shared_domains:
-            evidence.append(f"Shared domain(s): {', '.join(shared_domains[:3])}")
+            evidence.append(t(lang, "corr_ev_domain", items=", ".join(shared_domains[:3])))
             matched_flat.extend(shared_domains)
         if shared_orgs:
-            evidence.append(f"Same impersonated organization(s): {', '.join(shared_orgs[:3])}")
+            evidence.append(t(lang, "corr_ev_org", items=", ".join(shared_orgs[:3])))
             matched_flat.extend(shared_orgs)
 
         strong_matches = (
@@ -271,4 +273,5 @@ def correlate_threat_indicators(
             impersonated_orgs=sorted(agg_shared["impersonated_orgs"]),
         ),
         timeline=timeline,
+        attribution_disclaimer=t(lang, "corr_attribution_disclaimer"),
     )

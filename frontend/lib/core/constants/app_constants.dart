@@ -1,3 +1,5 @@
+import '../localization/app_language.dart';
+
 /// Product-wide constants, risk classifications, and supported file types.
 class AppConstants {
   const AppConstants._();
@@ -57,6 +59,26 @@ enum RiskCategory {
   const RiskCategory(this.label);
 
   final String label;
+
+  String localizedLabel(AppLanguage language) {
+    if (language == AppLanguage.en) return label;
+    if (language == AppLanguage.hi) {
+      return switch (this) {
+        RiskCategory.lowRisk => 'कम जोखिम',
+        RiskCategory.suspicious => 'संदिग्ध',
+        RiskCategory.highRisk => 'उच्च जोखिम',
+        RiskCategory.criticalRisk => 'अत्यंत गंभीर जोखिम',
+        RiskCategory.inconclusive => 'अनिर्णित',
+      };
+    }
+    return switch (this) {
+      RiskCategory.lowRisk => 'कमी धोका',
+      RiskCategory.suspicious => 'संशयास्पद',
+      RiskCategory.highRisk => 'जास्त धोका',
+      RiskCategory.criticalRisk => 'अतिगंभीर धोका',
+      RiskCategory.inconclusive => 'अनिर्णित',
+    };
+  }
 
   static RiskCategory fromString(String? raw) {
     final normalized = (raw ?? '').trim().toLowerCase();

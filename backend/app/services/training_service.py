@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
+from app.i18n import normalize_language
+from app.i18n_training import TRAINING_TRANSLATIONS
 from app.schemas.intel_training import (
     TrainingOption,
     TrainingScenarioItem,
@@ -242,25 +244,52 @@ class InvalidOptionError(ValueError):
     """Raised when the selected option ID does not belong to the scenario."""
 
 
-def list_training_scenarios(category: Optional[str] = None) -> TrainingScenariosResponse:
-    """Return training scenarios (optionally filtered by scam category)."""
+def _localized_spec(spec: _ScenarioSpec, language: str) -> Dict[str, object]:
+    norm = normalize_language(language)
+    base: Dict[str, object] = {
+        "category_label": spec.category_label,
+        "title": spec.title,
+        "difficulty": spec.difficulty,
+        "channel": spec.channel,
+        "sender_display": spec.sender_display,
+        "prompt_content": spec.prompt_content,
+        "options": spec.options,
+        "explanation": spec.explanation,
+        "red_flags": spec.red_flags,
+        "safety_takeaway": spec.safety_takeaway,
+    }
+    if norm == "en":
+        return base
+    override = TRAINING_TRANSLATIONS.get(spec.id, {}).get(norm, {})
+    return {**base, **override}
+
+
+def list_training_scenarios(
+    category: Optional[str] = None,
+    language: str = "en",
+) -> TrainingScenariosResponse:
+    """Return training scenarios (optionally filtered by scam category) in target language."""
+    norm = normalize_language(language)
     filtered = [
         s for s in SCENARIOS if category is None or s.category == category
     ]
-    items = [
-        TrainingScenarioItem(
-            id=s.id,
-            category=s.category,
-            category_label=s.category_label,
-            title=s.title,
-            difficulty=s.difficulty,
-            channel=s.channel,
-            sender_display=s.sender_display,
-            prompt_content=s.prompt_content,
-            options=[TrainingOption(id=oid, label=olabel) for oid, olabel in s.options],
+    items: List[TrainingScenarioItem] = []
+    for s in filtered:
+        loc = _localized_spec(s, norm)
+        opts = loc["options"]
+        items.append(
+            TrainingScenarioItem(
+                id=s.id,
+                category=s.category,
+                category_label=str(loc["category_label"]),
+                title=str(loc["title"]),
+                difficulty=str(loc["difficulty"]),
+                channel=str(loc["channel"]),
+                sender_display=str(loc["sender_display"]),
+                prompt_content=str(loc["prompt_content"]),
+                options=[TrainingOption(id=oid, label=olabel) for oid, olabel in opts],  # type: ignore[misc]
+            )
         )
-        for s in filtered
-    ]
     categories = list(dict.fromkeys(s.category for s in SCENARIOS))
     return TrainingScenariosResponse(
         scenarios=items,
@@ -272,8 +301,9 @@ def list_training_scenarios(category: Optional[str] = None) -> TrainingScenarios
 def evaluate_training_submission(
     scenario_id: str,
     selected_option_id: str,
+    language: str = "en",
 ) -> TrainingSubmitResponse:
-    """Grade a user's training scenario choice and return educational feedback."""
+    """Grade a user's training scenario choice and return localized educational feedback."""
     spec = _SCENARIO_BY_ID.get(scenario_id)
     if spec is None:
         raise ScenarioNotFoundError(f"Training scenario '{scenario_id}' not found.")
@@ -284,6 +314,7 @@ def evaluate_training_submission(
             f"Option '{selected_option_id}' is not valid for scenario '{scenario_id}'."
         )
 
+    loc = _localized_spec(spec, language)
     is_correct = selected_option_id == spec.correct_option_id
     return TrainingSubmitResponse(
         scenario_id=spec.id,
@@ -292,7 +323,7 @@ def evaluate_training_submission(
         selected_option_id=selected_option_id,
         correct_option_id=spec.correct_option_id,
         score_awarded=100 if is_correct else 0,
-        explanation=spec.explanation,
-        red_flags=list(spec.red_flags),
-        safety_takeaway=spec.safety_takeaway,
+        explanation=str(loc["explanation"]),
+        red_flags=list(loc["red_flags"]),  # type: ignore[arg-type]
+        safety_takeaway=str(loc["safety_takeaway"]),
     )

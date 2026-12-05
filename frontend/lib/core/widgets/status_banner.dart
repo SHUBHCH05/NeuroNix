@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/models/health_status.dart';
+import '../localization/locale_scope.dart';
 import '../theme/app_colors.dart';
 
 class ServiceStatusPill extends StatelessWidget {
@@ -64,8 +65,10 @@ class ServiceStatusPill extends StatelessWidget {
               const SizedBox(width: 7),
               Text(
                 isChecking
-                    ? 'Checking...'
-                    : (connected ? 'Service Connected' : 'Service Offline'),
+                    ? context.l10n.t('status_checking')
+                    : (connected
+                        ? context.l10n.t('status_connected')
+                        : context.l10n.t('status_offline')),
                 style: TextStyle(
                   color: fg,
                   fontSize: 12,

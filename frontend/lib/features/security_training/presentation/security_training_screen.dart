@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/networking/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/empty_error_state.dart';
@@ -11,10 +12,12 @@ import '../../../shared/services/security_api_service.dart';
 class SecurityTrainingScreen extends StatefulWidget {
   const SecurityTrainingScreen({
     required this.apiService,
+    this.language = 'en',
     super.key,
   });
 
   final SecurityApiService apiService;
+  final String language;
 
   @override
   State<SecurityTrainingScreen> createState() => _SecurityTrainingScreenState();
@@ -40,6 +43,14 @@ class _SecurityTrainingScreenState extends State<SecurityTrainingScreen> {
     _loadScenarios();
   }
 
+  @override
+  void didUpdateWidget(covariant SecurityTrainingScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.language != widget.language) {
+      _loadScenarios(category: _selectedCategory);
+    }
+  }
+
   Future<void> _loadScenarios({String? category}) async {
     setState(() {
       _isLoading = true;
@@ -49,6 +60,7 @@ class _SecurityTrainingScreenState extends State<SecurityTrainingScreen> {
     try {
       final result = await widget.apiService.fetchTrainingScenarios(
         category: category,
+        language: widget.language,
       );
       if (!mounted) return;
       setState(() {
@@ -87,6 +99,7 @@ class _SecurityTrainingScreenState extends State<SecurityTrainingScreen> {
       final res = await widget.apiService.submitTrainingAnswer(
         scenarioId: scenario.id,
         selectedOptionId: optionId,
+        language: widget.language,
       );
       if (!mounted) return;
       setState(() {
@@ -114,6 +127,7 @@ class _SecurityTrainingScreenState extends State<SecurityTrainingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final scenario =
         (_scenarios.isNotEmpty && _currentIndex < _scenarios.length)
             ? _scenarios[_currentIndex]
@@ -123,9 +137,8 @@ class _SecurityTrainingScreenState extends State<SecurityTrainingScreen> {
       padding: const EdgeInsets.all(24),
       children: <Widget>[
         SectionCard(
-          title: 'Interactive Security Training',
-          subtitle:
-              'Practice identifying social engineering, phishing links, fake authority pressure, and risky attachments.',
+          title: l10n.t('training_title'),
+          subtitle: l10n.t('training_sub'),
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
@@ -134,7 +147,10 @@ class _SecurityTrainingScreenState extends State<SecurityTrainingScreen> {
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
-              'Completed: ${_completedById.length} · Score: $_totalScore',
+              l10n.t('training_score', <String, String>{
+                'done': '${_completedById.length}',
+                'score': '$_totalScore',
+              }),
               style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -151,7 +167,7 @@ class _SecurityTrainingScreenState extends State<SecurityTrainingScreen> {
                   runSpacing: 8,
                   children: <Widget>[
                     ChoiceChip(
-                      label: const Text('All Categories'),
+                      label: Text(l10n.t('all_categories')),
                       selected: _selectedCategory == null,
                       onSelected: (_) => _loadScenarios(),
                     ),

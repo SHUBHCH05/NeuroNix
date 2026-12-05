@@ -10,6 +10,7 @@ import mutagen
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.i18n import localize_risk_label, normalize_language, t
 from app.integrations.gemini import GeminiClient
 from app.schemas.call_settings import AudioMetadata, CallAnalyzeResponse
 from app.schemas.common import (
@@ -109,6 +110,7 @@ def _extract_audio_metadata(path: Path, ext: str, file_size: int) -> AudioMetada
 def _analyze_call_text(
     text: str,
     is_saved_contact: bool,
+    language: str,
 ) -> Tuple[int, List[str], List[str], List[str], List[str], List[str]]:
     """Run fraud, impersonation, urgency, credential, and app-install checks on call text."""
     score = 0
@@ -119,7 +121,7 @@ def _analyze_call_text(
     recommendations: List[str] = []
 
     sentences = [
-        s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()
+        s.strip() for s in re.split(r"(?<=[.!?।])\s+|\n+", text) if s.strip()
     ]
 
     lowered = text.lower()
@@ -127,9 +129,11 @@ def _analyze_call_text(
         if any(re.search(pat, lowered, re.IGNORECASE | re.DOTALL) for pat in rule.patterns):
             score += rule.weight
             detected_tactics.append(rule.tactic)
-            warning_signs.append(rule.warning)
-            suspicious_indicators.append(f"Call matched tactic: {rule.tactic.replace('_', ' ')}")
-            recommendations.append(rule.recommendation)
+            warning_signs.append(t(language, f"rule_warn_{rule.tactic}"))
+            suspicious_indicators.append(
+                t(language, "msg_pattern_matched", tactic=rule.tactic.replace("_", " "))
+            )
+            recommendations.append(t(language, f"rule_rec_{rule.tactic}"))
             for sent in sentences:
                 if any(
                     re.search(pat, sent, re.IGNORECASE) for pat in rule.patterns
@@ -139,7 +143,7 @@ def _analyze_call_text(
     # Call-specific pressure: unsaved caller claiming authority/bank + urgency
     if not is_saved_contact and score >= 25:
         score += 10
-        suspicious_indicators.append("Unsaved caller exhibits social-engineering pressure.")
+        suspicious_indicators.append(t(language, "call_unsaved_pressure"))
 
     return (
         score,
@@ -161,10 +165,12 @@ async def analyze_call_recording(
     context: Optional[str],
     external_consent: bool,
     save_to_history: bool,
+    language: str = "en",
     settings: Settings,
     db: Session,
 ) -> CallAnalyzeResponse:
     """Validate audio, extract metadata, optionally transcribe via Gemini, and detect call scams."""
+    lang = normalize_language(language)
     safe_name = sanitize_filename(raw_filename, fallback="recording.wav")
     ext = validate_supported_audio_extension(safe_name)
     _validate_audio_header(audio_bytes, ext)
@@ -185,27 +191,19 @@ async def analyze_call_recording(
     if not external_consent:
         consent_required = True
         transcription_status = "skipped_no_consent"
-        privacy_explanation = (
-            "Audio file was validated locally without transmitting audio externally. "
-            "Grant external_consent=true to send this recording for speech transcription and transcript analysis."
-        )
+        privacy_explanation = t(lang, "call_privacy_no_consent")
     elif not gemini_client.is_configured:
         transcription_status = "unavailable"
-        transcription_error = (
-            "External speech transcription service is not configured; no transcript was generated."
-        )
+        transcription_error = t(lang, "call_transcription_unavailable")
     else:
-        gem_res = await gemini_client.transcribe_audio(audio_bytes, mime_type)
+        gem_res = await gemini_client.transcribe_audio(audio_bytes, mime_type, language=lang)
         if gem_res.success:
             transcription_status = "completed"
             transcript = gem_res.transcript or ""
             ai_interpretation = gem_res.ai_interpretation
         else:
             transcription_status = "failed"
-            transcription_error = (
-                gem_res.error
-                or "External audio transcription failed; no transcript was generated."
-            )
+            transcription_error = gem_res.error or t(lang, "call_transcription_failed")
 
     combined_text = "\n".join(part for part in (transcript, context) if part)
     indicators: ExtractedIndicators = extract_indicators(
@@ -229,7 +227,7 @@ async def analyze_call_recording(
             suspicious_indicators,
             detected_tactics,
             recommendations,
-        ) = _analyze_call_text(combined_text, is_saved_contact)
+        ) = _analyze_call_text(combined_text, is_saved_contact, lang)
 
     inconclusive = transcript is None and score < 50
     risk_category, final_score, confidence = classify_risk(
@@ -237,19 +235,23 @@ async def analyze_call_recording(
         inconclusive=inconclusive,
     )
 
+    risk_label = localize_risk_label(risk_category.value, lang)
     if ai_interpretation is None:
         is_fallback = external_consent and gemini_client.is_configured
         if transcript is None:
-            summary = (
-                "Call audio metadata extracted, but speech transcription did not run or was unavailable."
-            )
-            reasoning = privacy_explanation or transcription_error or "No transcript available."
+            summary = t(lang, "call_ai_no_transcript")
+            reasoning = privacy_explanation or transcription_error or t(lang, "call_ai_no_transcript")
         else:
-            summary = f"Transcript analysis assessed call risk as {risk_category.value} ({final_score}/100)."
+            summary = t(
+                lang,
+                "call_ai_transcript_summary",
+                risk_label=risk_label,
+                score=final_score,
+            )
             reasoning = (
                 " ".join(warning_signs[:3])
                 if warning_signs
-                else "No social-engineering phrases matched in available text."
+                else t(lang, "call_ai_clean_reasoning")
             )
         ai_interpretation = AIInterpretation(
             mode="fallback_heuristic" if is_fallback else "simulated",
@@ -257,7 +259,7 @@ async def analyze_call_recording(
             summary=summary,
             detected_tactics=detected_tactics,
             reasoning=reasoning,
-            disclaimer="Advisory assessment only; voice or audio characteristics never prove caller identity.",
+            disclaimer=t(lang, "voice_identity_disclaimer"),
         )
 
     scanner_findings = ScannerFindings(
@@ -267,44 +269,49 @@ async def analyze_call_recording(
         static_findings=[
             f"Audio validated: {audio_meta.audio_format}, size={audio_meta.file_size} bytes, duration={audio_meta.duration_seconds}s."
         ],
-        note="Audio container checks validate format only and cannot verify caller identity.",
+        note=t(lang, "call_scanner_note"),
     )
 
     if risk_category in (RiskCategory.HIGH_RISK, RiskCategory.CRITICAL_RISK):
         recommendations.extend(
             [
-                "Hang up or cease communication with the caller immediately.",
-                "Never share OTPs, banking PINs, or install remote-access apps requested during a call.",
-                "Call the organization's official published number independently to verify.",
+                t(lang, "call_rec_hangup"),
+                t(lang, "call_rec_no_otp_apps"),
+                t(lang, "call_rec_official_number"),
             ]
         )
     elif risk_category == RiskCategory.INCONCLUSIVE:
         recommendations.extend(
             [
-                "Verify the caller's identity through an independent official contact number.",
-                "Enable external transcription consent only if you are comfortable submitting the recording.",
+                t(lang, "call_rec_inconclusive_verify"),
+                t(lang, "call_rec_consent_note"),
             ]
         )
     else:
-        recommendations.append(
-            "Remember that caller ID and voice alone never prove identity; verify unexpected requests independently."
-        )
+        recommendations.append(t(lang, "call_rec_low_caution"))
     deduped_recs = list(dict.fromkeys(recommendations))[:6]
 
     if transcript is None:
-        explanation = (
-            f"Call recording '{safe_name}' validated ({audio_meta.audio_format}, "
-            f"{audio_meta.duration_seconds or 'unknown'}s). "
-            + (privacy_explanation or transcription_error or "Transcript unavailable.")
+        explanation = t(
+            lang,
+            "call_explanation_no_transcript",
+            filename=safe_name,
+            fmt=audio_meta.audio_format,
+            dur=audio_meta.duration_seconds or "unknown",
+            detail=(privacy_explanation or transcription_error or ""),
         )
     else:
-        explanation = (
-            f"Call recording '{safe_name}' assessed as {risk_category.value} ({final_score}/100). "
-            + (
+        explanation = t(
+            lang,
+            "call_explanation_with_transcript",
+            filename=safe_name,
+            risk_label=risk_label,
+            score=final_score,
+            detail=(
                 " ".join(warning_signs[:3])
                 if warning_signs
-                else "No strong fraud indicators matched in the transcript."
-            )
+                else t(lang, "call_explanation_clean_detail")
+            ),
         )
 
     incident_id: Optional[str] = None
@@ -365,6 +372,7 @@ async def analyze_call_recording(
         confirmed_indicators=confirmed_indicators,
         extracted_indicators=indicators,
         explanation=explanation,
+        voice_identity_disclaimer=t(lang, "voice_identity_disclaimer"),
         scanner_findings=scanner_findings,
         ai_interpretation=ai_interpretation,
         recommended_actions=deduped_recs,

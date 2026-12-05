@@ -13,6 +13,8 @@ import 'package:neuronix/shared/services/security_api_service.dart';
 
 class _FakeHttpTransport implements HttpTransport {
   final List<String> calls = <String>[];
+  final List<String> trainingLanguages = <String>[];
+  String? lastMessageLanguage;
 
   @override
   Future<HttpResponseData> request({
@@ -23,6 +25,15 @@ class _FakeHttpTransport implements HttpTransport {
     Duration timeout = const Duration(seconds: 30),
   }) async {
     calls.add('$method ${uri.path}');
+    if (uri.path == '/api/analyze/message' && body != null) {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<dynamic, dynamic>) {
+        lastMessageLanguage = decoded['language']?.toString();
+      }
+    }
+    if (uri.path == '/api/training/scenarios') {
+      trainingLanguages.add(uri.queryParameters['language'] ?? 'en');
+    }
     if (uri.path == '/health') {
       return HttpResponseData(
         statusCode: 200,
@@ -263,6 +274,49 @@ void main() {
         channel,
         null,
       );
+    }
+  });
+
+  testWidgets('Switching language to Hindi and Marathi updates UI and API calls',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+
+    try {
+      final transport = _FakeHttpTransport();
+      final apiService = SecurityApiService(ApiClient(transport: transport));
+      final localStorage =
+          LocalStorageService(bridge: _InMemoryPlatformBridge());
+
+      await tester.pumpWidget(
+        NeuroNixApp(
+          apiService: apiService,
+          localStorage: localStorage,
+          androidIntegrationService:
+              const UnsupportedAndroidIntegrationService(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Switch to Hindi
+      await tester.tap(find.text('हिं'));
+      await tester.pumpAndSettle();
+      expect(find.text('सुरक्षा अवलोकन'), findsOneWidget);
+
+      // Switch to Marathi
+      await tester.tap(find.text('मर'));
+      await tester.pumpAndSettle();
+      expect(find.text('सुरक्षा आढावा'), findsOneWidget);
+
+      // Navigate to Security Training and verify language=mr query param
+      final trainingNav = find.text('सुरक्षा प्रशिक्षण').first;
+      await tester.ensureVisible(trainingNav);
+      await tester.tap(trainingNav);
+      await tester.pumpAndSettle();
+      expect(transport.trainingLanguages.contains('mr'), true);
+    } finally {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
     }
   });
 }

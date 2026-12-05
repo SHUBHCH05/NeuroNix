@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../localization/locale_scope.dart';
 import '../theme/app_colors.dart';
 
 class EmptyStateView extends StatelessWidget {
@@ -101,7 +102,7 @@ class ErrorStateBanner extends StatelessWidget {
             const SizedBox(width: 10),
             TextButton(
               onPressed: onRetry,
-              child: const Text('Retry'),
+              child: Text(context.l10n.t('retry')),
             ),
           ],
         ],

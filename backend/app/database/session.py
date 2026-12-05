@@ -2,7 +2,7 @@
 
 from typing import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
@@ -23,11 +23,23 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, futu
 
 
 def init_db(target_engine=None) -> None:
-    """Create database tables if they do not already exist."""
+    """Create database tables if they do not already exist and apply safe column migrations."""
     import app.models.incident  # noqa: F401
     import app.models.settings  # noqa: F401
 
-    Base.metadata.create_all(bind=target_engine or engine)
+    eng = target_engine or engine
+    Base.metadata.create_all(bind=eng)
+
+    inspector = inspect(eng)
+    if "user_settings" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("user_settings")}
+        if "preferred_language" not in cols:
+            with eng.begin() as conn:
+                conn.execute(
+                    text(
+                        "ALTER TABLE user_settings ADD COLUMN preferred_language VARCHAR(8) DEFAULT 'en'"
+                    )
+                )
 
 
 def get_db() -> Generator[Session, None, None]:

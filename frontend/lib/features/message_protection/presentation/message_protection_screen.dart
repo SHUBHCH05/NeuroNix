@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/networking/api_client.dart';
 import '../../../core/utilities/platform_bridge.dart';
 import '../../../core/widgets/empty_error_state.dart';
@@ -100,6 +101,7 @@ class _MessageProtectionScreenState extends State<MessageProtectionScreen> {
       urls: _parseUrls(_urlsCtrl.text),
       context: _contextCtrl.text,
       saveToHistory: _saveToHistory,
+      language: context.appLanguage.code,
     );
 
     try {
@@ -171,16 +173,16 @@ class _MessageProtectionScreenState extends State<MessageProtectionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return ListView(
       padding: const EdgeInsets.all(24),
       children: <Widget>[
         SectionCard(
-          title: 'Message Risk Assessment',
-          subtitle:
-              'Paste a suspicious SMS, chat message, email, or payment notice for AI Security Analysis and indicator extraction.',
+          title: l10n.t('msg_card_title'),
+          subtitle: l10n.t('msg_card_sub'),
           trailing: TextButton(
             onPressed: _isAnalyzing ? null : _clear,
-            child: const Text('Clear'),
+            child: Text(l10n.t('clear')),
           ),
           child: Form(
             key: _formKey,
@@ -191,15 +193,14 @@ class _MessageProtectionScreenState extends State<MessageProtectionScreen> {
                   controller: _contentCtrl,
                   minLines: 4,
                   maxLines: 8,
-                  decoration: const InputDecoration(
-                    labelText: 'Message Content *',
-                    hintText:
-                        'Paste the full message text, link, OTP request, or urgent claim here...',
+                  decoration: InputDecoration(
+                    labelText: l10n.t('msg_content_label'),
+                    hintText: l10n.t('msg_content_hint'),
                     alignLabelWithHint: true,
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Please paste or enter the message content to analyze.';
+                      return l10n.t('msg_content_required');
                     }
                     return null;
                   },
@@ -210,8 +211,8 @@ class _MessageProtectionScreenState extends State<MessageProtectionScreen> {
                     final wide = constraints.maxWidth >= 680;
                     final platformField = DropdownButtonFormField<String>(
                       initialValue: _platform,
-                      decoration: const InputDecoration(
-                        labelText: 'Source Platform',
+                      decoration: InputDecoration(
+                        labelText: l10n.t('source_platform'),
                       ),
                       items: AppConstants.messagePlatforms
                           .map(
@@ -231,23 +232,23 @@ class _MessageProtectionScreenState extends State<MessageProtectionScreen> {
                     );
                     final nameField = TextFormField(
                       controller: _senderNameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Sender Name / Display Label',
-                        hintText: 'e.g. Bank Support, Unknown',
+                      decoration: InputDecoration(
+                        labelText: l10n.t('sender_name'),
+                        hintText: l10n.t('sender_name_hint'),
                       ),
                     );
                     final phoneField = TextFormField(
                       controller: _senderPhoneCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Sender Phone Number',
-                        hintText: 'e.g. +1-555-0199',
+                      decoration: InputDecoration(
+                        labelText: l10n.t('sender_phone'),
+                        hintText: l10n.t('sender_phone_hint'),
                       ),
                     );
                     final emailField = TextFormField(
                       controller: _senderEmailCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Sender Email',
-                        hintText: 'e.g. alerts@example.com',
+                      decoration: InputDecoration(
+                        labelText: l10n.t('sender_email'),
+                        hintText: l10n.t('sender_email_hint'),
                       ),
                     );
 
@@ -288,18 +289,17 @@ class _MessageProtectionScreenState extends State<MessageProtectionScreen> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _urlsCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Included URLs (optional)',
-                    hintText: 'Separate multiple links with commas or spaces',
+                  decoration: InputDecoration(
+                    labelText: l10n.t('included_urls'),
+                    hintText: l10n.t('included_urls_hint'),
                   ),
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _contextCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Situation / Context (optional)',
-                    hintText:
-                        'e.g. Received unexpectedly after an online order or job application',
+                  decoration: InputDecoration(
+                    labelText: l10n.t('situation_context'),
+                    hintText: l10n.t('situation_context_hint'),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -309,13 +309,16 @@ class _MessageProtectionScreenState extends State<MessageProtectionScreen> {
                   onChanged: _isAnalyzing
                       ? null
                       : (v) => setState(() => _saveToHistory = v),
-                  title: const Text(
-                    'Save assessment to Security History',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                  title: Text(
+                    l10n.t('save_msg_history'),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                  subtitle: const Text(
-                    'Stored locally first and synced with the security service when enabled.',
-                    style: TextStyle(fontSize: 12.5),
+                  subtitle: Text(
+                    l10n.t('save_msg_history_sub'),
+                    style: const TextStyle(fontSize: 12.5),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -334,7 +337,9 @@ class _MessageProtectionScreenState extends State<MessageProtectionScreen> {
                             )
                           : const Icon(Icons.security_outlined, size: 18),
                       label: Text(
-                        _isAnalyzing ? 'Analyzing Message...' : 'Analyze Message',
+                        _isAnalyzing
+                            ? l10n.t('analyzing_message')
+                            : l10n.t('analyze_message_btn'),
                       ),
                     ),
                   ],

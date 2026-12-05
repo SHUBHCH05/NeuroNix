@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/locale_scope.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utilities/formatters.dart';
 import '../../../core/utilities/platform_bridge.dart';
@@ -72,21 +73,20 @@ class _SecurityHistoryScreenState extends State<SecurityHistoryScreen> {
   }
 
   Future<void> _confirmClearAll() async {
+    final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear Security History'),
-        content: const Text(
-          'This removes all locally stored assessments (and synced service history when enabled). This action cannot be undone.',
-        ),
+        title: Text(l10n.t('clear_history_title')),
+        content: Text(l10n.t('clear_history_msg')),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.t('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Clear All'),
+            child: Text(l10n.t('clear_all_btn')),
           ),
         ],
       ),
@@ -118,6 +118,7 @@ class _SecurityHistoryScreenState extends State<SecurityHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final selected = _selectedItem;
     if (selected != null) {
       return ListView(
@@ -128,7 +129,7 @@ class _SecurityHistoryScreenState extends State<SecurityHistoryScreen> {
               OutlinedButton.icon(
                 onPressed: () => setState(() => _selectedItem = null),
                 icon: const Icon(Icons.arrow_back, size: 17),
-                label: const Text('Back to History'),
+                label: Text(l10n.t('back_to_history')),
               ),
               const Spacer(),
               OutlinedButton.icon(
@@ -139,7 +140,7 @@ class _SecurityHistoryScreenState extends State<SecurityHistoryScreen> {
                   }
                 },
                 icon: const Icon(Icons.delete_outline, size: 17),
-                label: const Text('Delete Record'),
+                label: Text(l10n.t('delete_record')),
               ),
             ],
           ),
@@ -175,9 +176,8 @@ class _SecurityHistoryScreenState extends State<SecurityHistoryScreen> {
       padding: const EdgeInsets.all(24),
       children: <Widget>[
         SectionCard(
-          title: 'Local-First Security History',
-          subtitle:
-              'Assessments are persisted on your device first and optionally synchronized with the security service.',
+          title: l10n.t('history_title'),
+          subtitle: l10n.t('history_sub'),
           trailing: Wrap(
             spacing: 8,
             children: <Widget>[
@@ -190,13 +190,13 @@ class _SecurityHistoryScreenState extends State<SecurityHistoryScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.sync, size: 17),
-                label: const Text('Sync'),
+                label: Text(l10n.t('sync_btn')),
               ),
               if (widget.history.isNotEmpty)
                 OutlinedButton.icon(
                   onPressed: _confirmClearAll,
                   icon: const Icon(Icons.delete_sweep_outlined, size: 17),
-                  label: const Text('Clear All'),
+                  label: Text(l10n.t('clear_all_btn')),
                 ),
             ],
           ),
@@ -207,13 +207,16 @@ class _SecurityHistoryScreenState extends State<SecurityHistoryScreen> {
                 contentPadding: EdgeInsets.zero,
                 value: widget.syncEnabled,
                 onChanged: widget.onToggleSync,
-                title: const Text(
-                  'Sync assessments with security service',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                title: Text(
+                  l10n.t('sync_history_toggle'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-                subtitle: const Text(
-                  'When disabled, history remains strictly local on this browser or device.',
-                  style: TextStyle(fontSize: 12.5),
+                subtitle: Text(
+                  l10n.t('sync_history_sub'),
+                  style: const TextStyle(fontSize: 12.5),
                 ),
               ),
               const SizedBox(height: 12),
@@ -223,9 +226,9 @@ class _SecurityHistoryScreenState extends State<SecurityHistoryScreen> {
                   final searchField = TextField(
                     controller: _searchCtrl,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search, size: 18),
-                      hintText: 'Filter by title, summary, or risk level...',
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search, size: 18),
+                      hintText: l10n.t('filter_hint'),
                     ),
                   );
                   final filterChips = Wrap(
@@ -233,9 +236,7 @@ class _SecurityHistoryScreenState extends State<SecurityHistoryScreen> {
                     children: <String>['all', 'message', 'file', 'call'].map((t) {
                       final selectedFilter = _typeFilter == t;
                       return ChoiceChip(
-                        label: Text(
-                          '${t[0].toUpperCase()}${t.substring(1)}',
-                        ),
+                        label: Text(l10n.t('filter_$t')),
                         selected: selectedFilter,
                         onSelected: (_) => setState(() => _typeFilter = t),
                       );
